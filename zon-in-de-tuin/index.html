@@ -418,7 +418,7 @@ function bouwTuin() {
   T.bb = [T.x0, T.y0, T.x1, T.y1];
 }
 
-// De straat van het adres (NWB-hartlijn via de Locatieserver), als lijnen in eigen coÃ¶rdinaten
+// De straat van het adres (NWB-hartlijn via de Locatieserver), als lijnen in eigen coördinaten
 async function haalStraat(straat, plaats, X, Y) {
   if (!straat || !plaats) return [];
   const q = s => encodeURIComponent('"' + s.replace(/"/g, '') + '"');
@@ -1175,8 +1175,22 @@ function cam3D(soort) {
     const zij = d - t > 6 && !binnen(k[0] - bx * d + by * 3, k[1] - by * d - bx * 3) ? 3 : 0;
     cam.position.set(...P3(k[0] - bx * d + by * zij, k[1] - by * d - bx * zij, d - t < 6 ? 2.4 : 1.7)); ctl.target.set(...P3(k[0], k[1], 3.2));
   } else if (soort === 'tuin' && T) {
-    const k = EIGEN ? EIGEN.mid : [0, 0], vx = T.cx + bx * 3, vy = T.cy + by * 3;
-    cam.position.set(...P3(vx, vy, 1.7)); ctl.target.set(...P3(k[0], k[1], 3.5));
+    // een vrije plek in de tuin, ±9 m achter de achtergevel, recht achter het huis, met vrij zicht op het huis
+    const k = EIGEN ? EIGEN.mid : [T.cx, T.cy];
+    let t = 0; if (EIGEN) while (t < 60 && pip(k[0] + bx * t, k[1] + by * t, EIGEN.voet)) t += .25;
+    const wens = t + 9, bij = (x, y, b, m) => x >= b.bb[0] - m && x <= b.bb[2] + m && y >= b.bb[1] - m && y <= b.bb[3] + m;
+    const vrij = (x, y) => !GEB.some(b => bij(x, y, b, 1) && (pip(x, y, b.voet) || afstRing(x, y, b.voet)[0] < .8))
+      && !OBJ.schuren.some(s => { const d = doos(s); return pip(x, y, [d]) || afstRing(x, y, [d])[0] < .6; }) && !OBJ.bomen.some(b => Math.hypot(x - b.x, y - b.y) < 1.2);
+    const zicht = (x, y) => { for (let f = .05; f < 1; f += .04) { const px = x + (k[0] - x) * f, py = y + (k[1] - y) * f;
+      if (GEB.some(b => b !== EIGEN && bij(px, py, b, 0) && pip(px, py, b.voet)) || OBJ.schuren.some(s => pip(px, py, [doos(s)]))) return false; } return true; };
+    const st = Math.max(1, Math.floor(T.cells.length / 3000)), kand = [];
+    for (let i = 0; i < T.cells.length; i += st) {
+      const c = T.cells[i], x = T.x0 + (c % T.nx + .5) * T.cel, y = T.y1 - (Math.floor(c / T.nx) + .5) * T.cel, dx = x - k[0], dy = y - k[1];
+      kand.push({x, y, s: Math.abs(dx * bx + dy * by - wens) + .6 * Math.abs(dx * by - dy * bx)});
+    }
+    kand.sort((a, b) => a.s - b.s);
+    const plek = kand.find(p => vrij(p.x, p.y) && zicht(p.x, p.y)) || kand.find(p => vrij(p.x, p.y)) || {x: T.cx, y: T.cy};
+    cam.position.set(...P3(plek.x, plek.y, 1.7)); ctl.target.set(...P3(k[0], k[1], 3.5));
   } else {
     // vanaf de tuinkant, schuin van boven: dan zie je de achtergevel en de schaduw in de tuin
     const R = T ? Math.max(T.x1 - T.x0, T.y1 - T.y0) : 25, d = Math.max(26, R * 1.5), k = EIGEN ? EIGEN.mid : [T?.cx || 0, T?.cy || 0];
