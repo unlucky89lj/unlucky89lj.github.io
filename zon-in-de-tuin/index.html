@@ -105,6 +105,8 @@ dt{color:var(--mute)}dd{margin:0}
       <span class="row" id="camknop" hidden>
         <button type="button" id="camOver">Overzicht</button>
         <button type="button" id="camTuin">In de tuin staan</button>
+        <button type="button" id="camStraat">Vanaf de straat</button>
+        <label class="row small" title="3DBAG kent alleen de vorm van de gebouwen; ramen en deuren zijn nagebootst naar bouwjaar en soort huis"><input type="checkbox" id="ramen" checked> Ramen en deuren (nagebootst)</label>
       </span>
       <label class="row small"><input type="checkbox" id="foto" checked> Luchtfoto</label>
     </div>
@@ -151,7 +153,7 @@ dt{color:var(--mute)}dd{margin:0}
     </section>
     <section>
       <h2>Bronnen</h2>
-      <p class="small">Adres, perceel en luchtfoto: PDOK (BAG, BRK, Luchtfoto). Huizen in 3D: 3DBAG (TU Delft), hoogtes gemeten met AHN. Wind: Open-Meteo (ERA5), uurwaarden 2021–2025. Zonnestand berekend, op ±1°. Gebouwen verder dan 50 m van de tuin en bomen van de buren tellen niet mee. Een boom laat in deze rekenhulp 20% licht door.</p>
+      <p class="small">Adres, perceel en luchtfoto: PDOK (BAG, BRK, Luchtfoto). Huizen in 3D: 3DBAG (TU Delft), hoogtes gemeten met AHN. Wind: Open-Meteo (ERA5), uurwaarden 2021–2025. Zonnestand berekend, op ±1°. Gebouwen verder dan 50 m van de tuin en bomen van de buren tellen niet mee. Een boom laat in deze rekenhulp 20% licht door. In 3D zijn ramen, deuren, steen en dakpannen nagebootst naar bouwjaar en soort gebouw: de echte gevel kan anders zijn.</p>
     </section>
   </aside>
 </main>
@@ -826,7 +828,9 @@ async function start3D() {
   const hemi = new THREE.HemisphereLight(0xd6e8ff, 0x6b6250, 1.1);
   const wereld = new THREE.Group(), dingen = new THREE.Group(), lucht = new THREE.Group();
   scene.add(zonL, zonL.target, hemi, wereld, dingen, lucht);
-  D3 = {THREE, ren, scene, cam, ctl, zonL, hemi, wereld, dingen, lucht, el, C: new THREE.Vector3()};
+  let env = null;
+  try { const {RoomEnvironment} = await import('three/addons/environments/RoomEnvironment.js'); env = new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(), .04).texture; } catch (e) {}
+  D3 = {THREE, ren, scene, cam, ctl, zonL, hemi, wereld, dingen, lucht, el, env, C: new THREE.Vector3()};
   D3.zoom = f => { const v = cam.position.clone().sub(ctl.target).multiplyScalar(f); cam.position.copy(ctl.target).add(v); ctl.update(); render3D(); };
   ctl.addEventListener('change', render3D);
   new ResizeObserver(maat3D).observe(el);
@@ -836,7 +840,7 @@ async function start3D() {
 const P3 = (x, y, z) => [x, z, -y];
 function maat3D() { if (!D3) return; const w = D3.el.clientWidth, h = D3.el.clientHeight; if (!w || !h) return; D3.ren.setSize(w, h); D3.cam.aspect = w / h; D3.cam.updateProjectionMatrix(); render3D(); }
 function render3D() { if (D3 && mode === '3d') D3.ren.render(D3.scene, D3.cam); }
-function leeg3D(g) { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { x.geometry?.dispose(); if (x.material) [].concat(x.material).forEach(m => { m.map?.dispose(); m.dispose(); }); }); } }
+function leeg3D(g) { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { x.geometry?.dispose(); if (x.material) [].concat(x.material).forEach(m => { if (m.userData.keep) return; m.map?.dispose(); m.dispose(); }); }); } }
 function driehoeken(THREE, pts, gaten) {
   let nx = 0, ny = 0, nz = 0; const n = pts.length;
   for (let i = 0; i < n; i++) { const [x1, y1, z1] = pts[i], [x2, y2, z2] = pts[(i + 1) % n]; nx += (y1 - y2) * (z1 + z2); ny += (z1 - z2) * (x1 + x2); nz += (x1 - x2) * (y1 + y2); }
@@ -845,20 +849,192 @@ function driehoeken(THREE, pts, gaten) {
   const alle = pts.concat(...gaten);
   try { return THREE.ShapeUtils.triangulateShape(pts.map(to2), gaten.map(g => g.map(to2))).map(t => t.map(i => alle[i])); } catch (e) { return []; }
 }
+// ---------- Gevels: 3DBAG kent alleen de vorm. Ramen, deuren, steen en pannen zijn nagebootst naar bouwjaar en soort gebouw.
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+const rnd = s => { let a = s * 4294967296 >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const WIT = [.93, .92, .89], ANTR = [.2, .21, .22], STEEN = [.72, .71, .68];
+const DEUREN = [[.16, .27, .2], [.13, .18, .3], [.42, .14, .12], [.12, .12, .13], [.45, .3, .18]];
+function stijl(b) {
+  const a = b.at, j = +a.oorspronkelijkbouwjaar || 1975, plat = a.b3_dak_type !== 'slanted';
+  const h = hash(j + (plat ? 'p' : 's')), h2 = hash(b.id), deur = DEUREN[Math.floor(h2 * 5)];
+  if (plat && (a.b3_opp_grond || 0) > 250) return {muur: h < .6 ? 'm4' : 'm1', dak: 'plat', kozijn: ANTR, deur: ANTR, lint: true};
+  if (j < 1945) return {muur: h < .65 ? 'm0' : 'm1', dak: h2 < .5 ? 'pr' : 'pa', kozijn: WIT, deur, hoog: true, boei: true};
+  if (j < 1995) return {muur: h < .5 ? 'm2' : h < .8 ? 'm1' : 'm0', dak: 'pa', kozijn: WIT, deur: h2 < .6 ? WIT : deur, luifel: !plat, boei: true, breed: true};
+  return {muur: h < .4 ? 'm0' : h < .65 ? 'm1' : h < .82 ? 'm3' : 'm2', dak: h < .7 ? 'pa' : 'pr', kozijn: h2 < .5 ? ANTR : WIT, deur: h2 < .5 ? ANTR : deur, boei: true, breed: true};
+}
+function texturen() {
+  if (D3.tex) return D3.tex;
+  const {THREE} = D3, R = rnd(.4242);
+  const mk = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.keep = true; return t; };
+  const tint = (hex, j) => { const c = new THREE.Color(hex); c.offsetHSL(0, (R() - .5) * j * .4, (R() - .5) * j); return '#' + c.getHexString(); };
+  const korrel = (g, W, H, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},${R() * a})`; g.fillRect(R() * W, R() * H, 2, 2); } };
+  // 1 tegel = 1 x 1 m: 5 stenen per rij (21 cm), 16 lagen (6,25 cm)
+  const steen = (kl, voeg) => mk(512, 512, (g, W, H) => { g.fillStyle = voeg; g.fillRect(0, 0, W, H); const bw = W / 5, bh = H / 16; for (let y = 0; y < 16; y++) for (let x = -1; x < 6; x++) { g.fillStyle = tint(kl, .14); g.fillRect(x * bw + (y % 2 ? bw / 2 : 0) + 3, y * bh + 3, bw - 6, bh - 5); } korrel(g, W, H, 6000, .06); });
+  const stuc = kl => mk(256, 256, (g, W, H) => { g.fillStyle = kl; g.fillRect(0, 0, W, H); korrel(g, W, H, 4000, .05); });
+  // dakpannen: 3 x 3 per m, onderrand donker (overlap)
+  const pannen = kl => mk(256, 256, (g, W, H) => { const cw = W / 3, rh = H / 3; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) { const px = x * cw - (y % 2 ? cw / 2 : 0); g.fillStyle = tint(kl, .1); g.fillRect(px, y * rh, cw, rh); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(px + 4, y * rh + 2, cw * .35, rh - 8); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(px, y * rh, 3, rh); } for (let y = 0; y < 3; y++) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y * rh + rh - 7, W, 7); } korrel(g, W, H, 2500, .06); });
+  const plat = mk(256, 256, (g, W, H) => { g.fillStyle = '#6a6c6f'; g.fillRect(0, 0, W, H); korrel(g, W, H, 9000, .12); });
+  const M = (map, ext = {}) => new THREE.MeshStandardMaterial({map, roughness: .93, side: THREE.DoubleSide, ...ext});
+  D3.tex = {m0: M(steen('#8e4634', '#cfc6b8')), m1: M(steen('#6b3d2b', '#bdb4a6')), m2: M(steen('#a3805a', '#ddd5c6')), m3: M(stuc('#ece8df')), m4: M(stuc('#b9b7b2')), wit: M(stuc('#f1efe9')),
+    pr: M(pannen('#9b4a32')), pa: M(pannen('#3f4348')), plat: M(plat)};
+  for (const m of Object.values(D3.tex)) m.userData.keep = true;
+  return D3.tex;
+}
+// Een blok (kozijnhout, glas, deur, luifel) langs een gevel: s = langs de muur, t = hoogte boven het maaiveld, d = naar buiten
+function blok(arr, w, s, t, d, hs, ht, hd, col) {
+  const {ux, uy, o, n} = w, U = [ux, uy, 0], V = [0, 0, 1], N = [n[0], n[1], 0];
+  const pt = (a, b, c) => P3(o[0] + ux * (s + a) + n[0] * (d + c), o[1] + uy * (s + a) + n[1] * (d + c), t + b);
+  const vlak = (nrm, c4) => {
+    const p = c4.map(([a, b, c]) => pt(a * hs, b * ht, c * hd)), q = P3(...nrm);
+    const e1 = p[1].map((v, i) => v - p[0][i]), e2 = p[2].map((v, i) => v - p[0][i]), cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const ord = cr[0] * q[0] + cr[1] * q[1] + cr[2] * q[2] >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    for (const i of ord) { arr.p.push(...p[i]); arr.n.push(...q); if (arr.c) arr.c.push(...col); }
+  };
+  for (const sg of [1, -1]) {
+    vlak(N.map(v => v * sg), [[-1, -1, sg], [1, -1, sg], [1, 1, sg], [-1, 1, sg]]);
+    vlak(U.map(v => v * sg), [[sg, -1, -1], [sg, 1, -1], [sg, 1, 1], [sg, -1, 1]]);
+    vlak(V.map(v => v * sg), [[-1, sg, -1], [1, sg, -1], [1, sg, 1], [-1, sg, 1]]);
+  }
+}
+function raam(G, w, sc, t0, bw, h, st, roe) {
+  const k = st.kozijn, f = .07;
+  blok(G.glas, w, sc, t0 + h / 2, .025, bw / 2, h / 2, .01);
+  blok(G.det, w, sc, t0 + h - f / 2, .06, bw / 2, f / 2, .045, k); blok(G.det, w, sc, t0 + f / 2, .06, bw / 2, f / 2, .045, k);
+  blok(G.det, w, sc - bw / 2 + f / 2, t0 + h / 2, .06, f / 2, h / 2, .045, k); blok(G.det, w, sc + bw / 2 - f / 2, t0 + h / 2, .06, f / 2, h / 2, .045, k);
+  if (bw > 1.15) blok(G.det, w, sc - bw / 6, t0 + h / 2, .06, .03, h / 2, .04, k);
+  if (roe && h > 1.3) blok(G.det, w, sc, t0 + h * .72, .06, bw / 2, .03, .04, k);
+  blok(G.det, w, sc, t0 - .03, .07, bw / 2 + .06, .03, .07, STEEN);
+}
+function deur(G, w, sc, t0, st) {
+  const dw = 1, dh = 2.3, k = st.kozijn;
+  blok(G.det, w, sc, t0 + dh / 2, .045, dw / 2, dh / 2, .025, st.deur);
+  blok(G.glas, w, sc, t0 + dh * .8, .075, dw * .28, dh * .1, .006);
+  blok(G.det, w, sc, t0 + dh + .04, .06, dw / 2 + .08, .04, .045, k);
+  for (const sg of [-1, 1]) blok(G.det, w, sc + sg * (dw / 2 + .04), t0 + dh / 2, .06, .04, dh / 2 + .04, .045, k);
+  blok(G.det, w, sc + .33, t0 + 1.05, .1, .07, .015, .02, [.75, .75, .72]);
+}
+function gevels(b, muren, st, G) {
+  const mv = (b.at.b3_h_maaiveld ?? A.g) - A.g;
+  const buren = GEB.filter(o => o !== b && o.bb[0] < b.bb[2] + 1 && o.bb[2] > b.bb[0] - 1 && o.bb[1] < b.bb[3] + 1 && o.bb[3] > b.bb[1] - 1);
+  const info = [];
+  for (const {v, n} of muren) {
+    const ux = -n[1], uy = n[0], o = v.p[0], stp = v.p.map(([x, y, z]) => [(x - o[0]) * ux + (y - o[1]) * uy, z - A.g]), bb = bbVan(stp);
+    const w = {v, n, ux, uy, o, st: stp, bb, L: bb[2] - bb[0], H: bb[3] - bb[1]};
+    const sm = (bb[0] + bb[2]) / 2, mx = o[0] + ux * sm, my = o[1] + uy * sm;
+    if (buren.some(q => mx + n[0] * .4 >= q.bb[0] && mx + n[0] * .4 <= q.bb[2] && my + n[1] * .4 >= q.bb[1] && my + n[1] * .4 <= q.bb[3] && pip(mx + n[0] * .4, my + n[1] * .4, q.voet))) continue; // muur tegen de buren
+    if (w.L < 1 || w.H < 1) continue;
+    w.kapel = bb[1] - mv > 2.2 && w.H < 2.8;
+    info.push(w);
+  }
+  // voorgevel: naar de straat; bij het eigen huis ook de tuingevel
+  let dir = null;
+  if (b === EIGEN) dir = [-Math.sin(ACHTER * r), -Math.cos(ACHTER * r)];
+  else { let best = [1e9]; for (const q of WEGEN) { const d = afstRing(b.mid[0], b.mid[1], q); if (d[0] < best[0]) best = d; } if (best[0] < 35) { const l = Math.hypot(best[1] - b.mid[0], best[2] - b.mid[1]) || 1; dir = [(best[1] - b.mid[0]) / l, (best[2] - b.mid[1]) / l]; } }
+  const grond = info.filter(w => w.bb[1] - mv < .8 && w.L >= 2.2 && !w.kapel);
+  const kies = d => d && grond.reduce((a, w) => { const s = w.n[0] * d[0] + w.n[1] * d[1]; return s > .5 && (!a || s > a.s) ? {w, s} : a; }, null)?.w;
+  const voor = kies(dir), tuin = b === EIGEN && dir ? kies([-dir[0], -dir[1]]) : null;
+  for (const w of info) plaatsRamen(G, w, st, w === voor ? 'voor' : w === tuin ? 'tuin' : '', mv);
+}
+function plaatsRamen(G, w, st, rol, mv) {
+  const {bb, L} = w, past = (s0, s1, t0, t1) => [[s0, t0], [s1, t0], [s0, t1], [s1, t1]].every(([s, t]) => pip(s, t, [w.st]));
+  const base = Math.max(bb[1], mv);
+  if (w.kapel) { // dakkapel of opbouw: één brede rij ramen
+    const h = Math.min(1.25, w.H - .5), n = Math.max(1, Math.round((L - .4) / 1.6)), sp = (L - .4) / n;
+    for (let i = 0; i < n; i++) { const sc = bb[0] + .2 + sp * (i + .5); if (past(sc - sp / 2 + .08, sc + sp / 2 - .08, bb[1] + .3, bb[1] + .3 + h)) raam(G, w, sc, bb[1] + .3, sp - .16, h, st, false); }
+    return;
+  }
+  const vh = st.hoog ? 3.1 : 2.8, rijen = [];
+  for (let k = 0; k < 15; k++) {
+    const t0 = base + k * vh + (k ? .9 : .75), h = st.hoog ? 1.75 : k ? 1.35 : 1.6;
+    if (t0 + h > bb[3] - .15) { if (k && t0 + .9 < bb[3] - .3 && !st.lint) rijen.push([t0, Math.min(1, bb[3] - .3 - t0)]); break; } // geveltop: klein raam
+    rijen.push([t0, h]);
+  }
+  rijen.forEach(([t0, h], k) => {
+    if (st.lint) { // raamband per verdieping
+      const n = Math.max(1, Math.floor((L - .6) / 1.8)), sp = (L - .6) / n;
+      for (let i = 0; i < n; i++) { const sc = bb[0] + .3 + sp * (i + .5); if (past(sc - sp / 2 + .05, sc + sp / 2 - .05, t0, t0 + h)) raam(G, w, sc, t0, sp - .1, h, st, false); }
+      return;
+    }
+    if (k === 0 && rol === 'voor') { // voordeur; bij een smalle gevel (rijtjeshuis) een brede raampartij ernaast
+      deur(G, w, bb[0] + .9, base, st);
+      const s0 = bb[0] + 1.8, s1 = bb[2] - .45;
+      if (st.breed && L <= 8.5) { if (s1 - s0 > 1) raam(G, w, (s0 + s1) / 2, base + .55, Math.min(s1 - s0, 4.2), 1.85, st, true); }
+      else rij(s0 - .4, bb[2], t0, h, 1.2, true);
+      if (st.luifel && L < 12) blok(G.det, w, (bb[0] + bb[2]) / 2, base + 2.72, .3, L / 2, .14, .3, WIT);
+      return;
+    }
+    if (k === 0 && rol === 'tuin') { // tuindeuren
+      const bw = Math.min(2.8, L - 1.2), sc = (bb[0] + bb[2]) / 2;
+      blok(G.glas, w, sc, base + 1.15, .025, bw / 2, 1.15, .01);
+      for (const sg of [-1, 0, 1]) blok(G.det, w, sc + sg * (bw / 2 - .04), base + 1.15, .06, .04, 1.15, .045, st.kozijn);
+      blok(G.det, w, sc, base + 2.3, .06, bw / 2, .04, .045, st.kozijn);
+      return;
+    }
+    rij(bb[0], bb[2], t0, h, st.breed && k ? 1.45 : 1.2, k === 0);
+  });
+  function rij(s0, s1, t0, h, bmax, roe) {
+    const Lr = s1 - s0, n = Math.max(1, Math.floor((Lr - .5) / (bmax + 1.1))), sp = Lr / n, bw = Math.min(bmax, sp - .6);
+    if (bw < .55) return;
+    for (let i = 0; i < n; i++) { const sc = s0 + sp * (i + .5); if (past(sc - bw / 2, sc + bw / 2, t0, t0 + h)) raam(G, w, sc, t0, bw, h, st, roe); }
+  }
+}
+// Witte goot langs de onderrand van een schuin dak
+function goot(G, v, n) {
+  let mz = 1e9; for (const p of v.p) mz = Math.min(mz, p[2]);
+  for (let i = 0; i < v.p.length; i++) {
+    const a = v.p[i], b = v.p[(i + 1) % v.p.length];
+    if (Math.abs(a[2] - mz) > .15 || Math.abs(b[2] - mz) > .15) continue;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue;
+    const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, l = Math.hypot(n[0], n[1]) || 1;
+    const w = {ux, uy, o: a, n: [n[0] / l, n[1] / l]};
+    blok(G.det, w, L / 2, mz - A.g - .12, .08, L / 2, .14, .1, WIT);
+  }
+}
 function bouw3D() {
   if (!D3 || !A) return;
   const {THREE, wereld} = D3; leeg3D(wereld);
-  const pos = {m: [], d: [], em: [], ed: []};
-  for (const b of GEB) for (const v of b.vlakken) {
-    const k = (b === EIGEN ? 'e' : '') + (v.dak ? 'd' : 'm');
-    for (const t of driehoeken(THREE, v.p, v.gaten)) for (const [x, y, z] of t) pos[k].push(...P3(x, y, z - A.g));
+  const TX = texturen(), vl = {}, G = {det: {p: [], n: [], c: []}, glas: {p: [], n: []}};
+  const add = (k, p, uv) => { const q = vl[k] ??= {p: [], uv: []}; q.p.push(...p); q.uv.push(...uv); };
+  for (const b of GEB) {
+    const st = stijl(b), muren = [], mv = (b.at.b3_h_maaiveld ?? A.g) - A.g, klein = (b.at.b3_opp_grond || 99) < 28 || (b.at.b3_h_dak_max || 99) - (b.at.b3_h_maaiveld || 0) < 3.2;
+    for (const v of b.vlakken) {
+      let nx = 0, ny = 0, nz = 0; const P = v.p;
+      for (let i = 0; i < P.length; i++) { const [x1, y1, z1] = P[i], [x2, y2, z2] = P[(i + 1) % P.length]; nx += (y1 - y2) * (z1 + z2); ny += (z1 - z2) * (x1 + x2); nz += (x1 - x2) * (y1 + y2); }
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      const lh = Math.hypot(nx, ny) || 1;
+      let k, U, W;
+      if (!v.dak && Math.abs(nz) < .3) {
+        const n = [nx / lh, ny / lh], zmin = Math.min(...P.map(p => p[2])) - A.g, H = Math.max(...P.map(p => p[2])) - A.g - zmin;
+        // muur op de footprint die naar binnen wijst: omdraaien
+        const cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
+        if (pip(cx + n[0] * .3, cy + n[1] * .3, b.voet) && !pip(cx - n[0] * .3, cy - n[1] * .3, b.voet)) { n[0] = -n[0]; n[1] = -n[1]; }
+        k = zmin - mv > 2.2 && H < 2.8 && !st.lint ? 'wit' : st.muur; U = [-n[1], n[0], 0]; W = [0, 0, 1];
+        muren.push({v, n});
+      } else if (nz > .97 || !v.dak) { k = 'plat'; U = [1, 0, 0]; W = [0, 1, 0]; }
+      else { if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; } k = st.dak === 'plat' ? 'pa' : st.dak; U = [-ny / lh, nx / lh, 0]; W = [ny * U[2] - nz * U[1], nz * U[0] - nx * U[2], nx * U[1] - ny * U[0]]; if (st.boei) goot(G, v, [nx, ny]); }
+      for (const t of driehoeken(THREE, P, v.gaten)) for (const [x, y, z] of t) add(k, P3(x, y, z - A.g), [x * U[0] + y * U[1] + z * U[2], x * W[0] + y * W[1] + z * W[2]]);
+    }
+    if (!klein) gevels(b, muren, st, G);
   }
-  const MAT = {m: 0xdcd6cb, d: 0x80858d, em: 0xc8805c, ed: 0x8a3f2c};
-  for (const k in pos) {
-    if (!pos[k].length) continue;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos[k], 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: MAT[k], roughness: .92, side: THREE.DoubleSide}));
-    m.castShadow = m.receiveShadow = true; wereld.add(m);
+  for (const k in vl) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vl[k].p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(vl[k].uv, 2)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, TX[k]); m.castShadow = m.receiveShadow = true; wereld.add(m);
+  }
+  const gevel = new THREE.Group(); gevel.name = 'gevels'; gevel.visible = $('ramen').checked; wereld.add(gevel);
+  if (G.det.p.length) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.det.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.det.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.det.c, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6})); m.receiveShadow = true; m.castShadow = true; gevel.add(m);
+  }
+  if (G.glas.p.length) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.glas.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.glas.n, 3));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0x2b3946, metalness: .55, roughness: .08, envMap: D3.env, envMapIntensity: 1.1})); m.receiveShadow = true; gevel.add(m);
+  }
+  if (EIGEN) { // label boven het eigen huis
+    const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(184,95,34,.92)'; x.beginPath(); x.roundRect(4, 4, 248, 56, 14); x.fill(); x.fillStyle = '#fff'; x.font = '600 34px Segoe UI, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Jouw huis', 128, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: false})); sp.scale.set(5, 1.4, 1);
+    sp.position.set(...P3(EIGEN.mid[0], EIGEN.mid[1], (EIGEN.at.b3_h_dak_max ?? A.g + 9) - A.g + 2.5)); sp.renderOrder = 9; wereld.add(sp);
   }
   if (T) for (const p of T.sel) for (const q of p.rings) {
     const g = new THREE.BufferGeometry().setFromPoints(q.map(([x, y]) => new THREE.Vector3(...P3(x, y, .08))));
@@ -905,7 +1081,10 @@ function dingen3D() {
 function cam3D(soort) {
   if (!D3) return;
   const {cam, ctl, C} = D3, bx = Math.sin(ACHTER * r), by = Math.cos(ACHTER * r);
-  if (soort === 'tuin' && T) {
+  if (soort === 'straat' && EIGEN) {
+    const k = EIGEN.mid, d = Math.max(EIGEN.bb[2] - EIGEN.bb[0], EIGEN.bb[3] - EIGEN.bb[1]) / 2 + 11;
+    cam.position.set(...P3(k[0] - bx * d + by * 3, k[1] - by * d - bx * 3, 1.7)); ctl.target.set(...P3(k[0], k[1], 3.2));
+  } else if (soort === 'tuin' && T) {
     const k = EIGEN ? EIGEN.mid : [0, 0], vx = T.cx + bx * 3, vy = T.cy + by * 3;
     cam.position.set(...P3(vx, vy, 1.7)); ctl.target.set(...P3(k[0], k[1], 3.5));
   } else {
@@ -917,6 +1096,8 @@ function cam3D(soort) {
   ctl.update(); zon3D();
 }
 $('camOver').onclick = () => cam3D('over');
+$('camStraat').onclick = () => cam3D('straat');
+$('ramen').onchange = () => { const g = D3?.wereld.getObjectByName('gevels'); if (g) { g.visible = $('ramen').checked; render3D(); } };
 $('camTuin').onclick = () => cam3D('tuin');
 function zon3D() {
   if (!D3 || !A) return;
