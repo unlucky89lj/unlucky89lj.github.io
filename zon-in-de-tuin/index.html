@@ -184,7 +184,7 @@ dt{color:var(--mute)}dd{margin:0}
     </section>
     <section>
       <h2>Bronnen</h2>
-      <p class="small">Adres, perceel en luchtfoto: PDOK (BAG, BRK, Luchtfoto). Huizen in 3D: 3DBAG (TU Delft), hoogtes gemeten met AHN. Wind: Open-Meteo (ERA5), uurwaarden 2021–2025. Zonnestand berekend, op ±1°. Gebouwen verder dan 50 m van de tuin en bomen van de buren tellen niet mee. Een boom laat in deze rekenhulp 20% licht door. In 3D ligt de luchtfoto op de daken (vinkje Luchtfoto uit: pannen in de kleur uit de foto); ramen, deuren en steen zijn nagebootst naar bouwjaar en soort gebouw, met de voordeur aan de straat van het adres: de echte gevel kan anders zijn.</p>
+      <p class="small">Adres, perceel en luchtfoto: PDOK (BAG, BRK, Luchtfoto). Huizen in 3D: 3DBAG (TU Delft), hoogtes gemeten met AHN. Wind: Open-Meteo (ERA5), uurwaarden 2021–2025. Zonnestand berekend, op ±1°. Gebouwen verder dan 50 m van de tuin en bomen van de buren tellen niet mee. Een boom laat in deze rekenhulp 20% licht door. In 3D ligt de luchtfoto op de daken tot 10 m hoog (hoger ligt de foto verschoven; daar en met het vinkje Luchtfoto uit: pannen in de kleur uit de foto); ramen, deuren en steen zijn nagebootst naar bouwjaar en soort gebouw, met de voordeur aan de straat van het adres: de echte gevel kan anders zijn.</p>
     </section>
   </aside>
 </main>
@@ -677,7 +677,7 @@ function laadFoto() {
   const rb = A.rb, b = [A.X + rb[0], A.Y + rb[1], A.X + rb[2], A.Y + rb[3]], w = rb[2] - rb[0], h = rb[3] - rb[1], k = Math.min(1, 2048 / Math.max(w, h) * .125);
   const W = Math.round(w / .125 * k), H = Math.round(h / .125 * k), img = new Image(), f = {img, b: rb, ok: false};
   img.crossOrigin = 'anonymous';
-  img.onload = () => { f.ok = true; if (FOTO === f) { teken(); if (D3) bouw3D(true); } }; // opnieuw bouwen: daken krijgen de kleur uit de foto
+  img.onload = () => { f.ok = true; if (FOTO === f) { teken(); if (D3) { if (mode === '3d') bouw3D(true); else D3.vuil = true; } } }; // opnieuw bouwen (in 2D pas bij overschakelen): daken krijgen de foto en de kleur eruit
   img.src = `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&layers=Actueel_orthoHR&styles=&crs=EPSG:28992&bbox=${b.map(v => v.toFixed(2)).join(',')}&width=${W}&height=${H}&format=image/jpeg`;
   FOTO = f;
 }
@@ -799,7 +799,7 @@ document.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
   if (d3) { try { await start3D(); } catch (e) { status('3D laden mislukt: ' + e.message); } }
   teken();
 });
-$('foto').onchange = () => { INST.foto = $('foto').checked; zet('zon-inst-v1', INST); teken(); if (D3) bouw3D(true); };
+$('foto').onchange = () => { INST.foto = $('foto').checked; zet('zon-inst-v1', INST); teken(); if (D3) { fotoDak(); grond3D(); } };
 document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const [m, d] = b.dataset.d.split('-'); $('dag').value = b.dataset.d === 'vandaag' ? doy(new Date()) : doy(new Date(JAAR, m - 1, d)); teken(); });
 $('dag').oninput = $('tijd').oninput = teken;
 let speelt = null;
@@ -859,7 +859,7 @@ document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { windZ = b
 // ---------- 3D (three.js): echte gebouwvormen uit 3DBAG, luchtfoto als grond, zon met schaduw
 let D3 = null;
 async function start3D() {
-  if (D3) { maat3D(); return; }
+  if (D3) { maat3D(); if (D3.vuil) bouw3D(true); return; }
   status('3D laden…');
   const THREE = await import('three'), {OrbitControls} = await import('three/addons/controls/OrbitControls.js');
   const el = $('drie'), ren = new THREE.WebGLRenderer({antialias: true});
@@ -1063,10 +1063,11 @@ function bouw3D(houdCam) {
   const {THREE, wereld} = D3; leeg3D(wereld);
   const TX = texturen(), vl = {}, G = {det: {p: [], n: [], c: []}, glas: {p: [], n: []}};
   const add = (k, p, uv, c) => { const q = vl[k] ??= {p: [], uv: [], c: []}; q.p.push(...p); q.uv.push(...uv); if (c) q.c.push(...c); };
-  // Luchtfoto aan: de foto zelf op de daken (echte pannen, zonnepanelen, dakramen). Uit: pannen in de kleur uit de foto.
-  const fb = FOTO?.ok && $('foto').checked ? FOTO.b : null;
+  // Daken twee keer: met de luchtfoto (echte pannen, zonnepanelen, dakramen) en als pannen in de kleur uit de foto (naam~); het vinkje wisselt alleen welke zichtbaar is
+  const fb = FOTO?.ok ? FOTO.b : null; D3.vuil = false;
+  TX.foto = null;
   if (fb) { const t = new THREE.Texture(FOTO.img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
-    TX.foto = new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .3, roughness: .9, side: THREE.DoubleSide}); } // emissief: schaduw die al in de foto zit niet dubbel
+    TX.foto = new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .3, roughness: .9, side: THREE.DoubleSide}); } // emissief: schaduw die al in de foto zit niet dubbel (zon3D zet het 's nachts uit)
   for (const b of GEB) {
     const st = stijl(b), muren = [], mv = (b.at.b3_h_maaiveld ?? A.g) - A.g, klein = (b.at.b3_opp_grond || 99) < 28 || (b.at.b3_h_dak_max || 99) - (b.at.b3_h_maaiveld || 0) < 3.2;
     const dk = dakKleur(b), dc = dk && dk.map(v => Math.min(1.4, lin(v) / LIN0));
@@ -1095,11 +1096,12 @@ function bouw3D(houdCam) {
         muren.push({v, n, kapel});
       } else if (nz > .97 || !v.dak) { k = dc && v.dak ? 'pl' : 'plat'; U = [1, 0, 0]; W = [0, 1, 0]; }
       else { if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; } k = dc ? 'pg' : st.dak === 'plat' ? 'pa' : st.dak; U = [-ny / lh, nx / lh, 0]; W = [ny * U[2] - nz * U[1], nz * U[0] - nx * U[2], nx * U[1] - ny * U[0]]; if (st.boei) goot(G, v, [nx, ny]); }
-      if (fb && v.dak && k !== st.muur && k !== 'wit') { // dakvlak: luchtfoto
+      // dakvlak: ook met de luchtfoto, maar niet boven 10 m (de foto is geen true-ortho: hoge daken liggen er verschoven op)
+      if (fb && nok - mv <= 10 && v.dak && k !== st.muur && k !== 'wit') {
         for (const t of driehoeken(THREE, P, v.gaten)) for (const [x, y, z] of t) add('foto', P3(x, y, z - A.g), [(x - fb[0]) / (fb[2] - fb[0]), (y - fb[1]) / (fb[3] - fb[1])]);
-        continue;
+        k += '~';
       }
-      const kc = k === 'pg' || k === 'pl' ? dc : null;
+      const kc = /^p[gl]~?$/.test(k) ? dc : null;
       for (const t of driehoeken(THREE, P, v.gaten)) for (const [x, y, z] of t) add(k, P3(x, y, z - A.g), [x * U[0] + y * U[1] + z * U[2], x * W[0] + y * W[1] + z * W[2]], kc);
     }
     if (!klein) gevels(b, muren, st, G);
@@ -1107,8 +1109,10 @@ function bouw3D(houdCam) {
   for (const k in vl) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vl[k].p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(vl[k].uv, 2)); g.computeVertexNormals();
     if (vl[k].c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(vl[k].c, 3));
-    const m = new THREE.Mesh(g, TX[k]); m.castShadow = m.receiveShadow = true; wereld.add(m);
+    const m = new THREE.Mesh(g, TX[k.replace('~', '')]); m.castShadow = m.receiveShadow = true; wereld.add(m);
+    if (k === 'foto' || k.endsWith('~')) m.userData.foto = k === 'foto';
   }
+  fotoDak();
   const gevel = new THREE.Group(); gevel.name = 'gevels'; gevel.visible = $('ramen').checked; wereld.add(gevel);
   if (G.det.p.length) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(G.det.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.det.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.det.c, 3));
@@ -1130,8 +1134,9 @@ function bouw3D(houdCam) {
     wereld.add(new THREE.LineLoop(g, new THREE.LineBasicMaterial({color: 0xffcf3d})));
   }
   const cx = T ? T.cx : 0, cy = T ? T.cy : 0; D3.C.set(...P3(cx, cy, 0));
-  grond3D(); dingen3D(); if (houdCam) render3D(); else cam3D('over');
+  grond3D(); dingen3D(); if (houdCam) zon3D(); else cam3D('over');
 }
+function fotoDak() { const aan = $('foto').checked; for (const m of D3?.wereld.children || []) if (m.userData.foto !== undefined) m.visible = m.userData.foto === aan; }
 function grond3D() {
   if (!D3 || !A) return;
   const {THREE, wereld} = D3, old = wereld.getObjectByName('grond'); if (old) { wereld.remove(old); old.geometry.dispose(); old.material.map?.dispose(); old.material.dispose(); }
@@ -1172,7 +1177,8 @@ function cam3D(soort) {
   const {cam, ctl, C} = D3, bx = Math.sin(ACHTER * r), by = Math.cos(ACHTER * r);
   if (soort === 'straat' && EIGEN) {
     // vanaf de voorgevel naar de straat lopen tot 11 m voor de gevel, of tot net voor het pand aan de overkant
-    const k = EIGEN.mid, binnen = (x, y) => GEB.some(b => b !== EIGEN && x >= b.bb[0] && x <= b.bb[2] && y >= b.bb[1] && y <= b.bb[3] && pip(x, y, b.voet));
+    // ook het eigen pand telt: bij een L- of U-vorm ligt het midden in de inham en kan de lijn door de eigen vleugel gaan
+    const k = EIGEN.mid, binnen = (x, y) => GEB.some(b => x >= b.bb[0] && x <= b.bb[2] && y >= b.bb[1] && y <= b.bb[3] && pip(x, y, b.voet));
     let t = 0; while (t < 60 && pip(k[0] - bx * t, k[1] - by * t, EIGEN.voet)) t += .25;
     let d = t; while (d < t + 11 && !binnen(k[0] - bx * (d + 1), k[1] - by * (d + 1))) d += .25;
     // achterhuis: door naar de straat; 3 m de rijbaan (of de eigen straatlijn) op en dan stoppen, ook als de straat smal is
@@ -1222,6 +1228,7 @@ function zon3D() {
   const f = Math.max(0, Math.min(1, s.el / 12));
   zonL.intensity = s.el > 0 ? .6 + 2.6 * f : 0; zonL.color.setHSL(.1, .9, .6 + .3 * f);
   hemi.intensity = s.el > 0 ? .35 + .4 * f : .18;
+  if (D3.tex?.foto) D3.tex.foto.emissiveIntensity = .3 * f; // fotodaken niet laten gloeien als de zon onder is
   const dagk = new THREE.Color(0x9cc6ec), laag = new THREE.Color(0xf2b27c), nacht = new THREE.Color(0x0e1a2e);
   scene.background = s.el > 0 ? laag.clone().lerp(dagk, f) : nacht.clone().lerp(laag, Math.max(0, (s.el + 6) / 6));
   leeg3D(lucht);
