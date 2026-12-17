@@ -1208,7 +1208,7 @@ function cam3D(soort) {
     }
     kand.sort((a, b) => a.s - b.s);
     const plek = kand.find(p => vrij(p.x, p.y) && zicht(p.x, p.y)) || kand.find(p => vrij(p.x, p.y)) || {x: T.cx, y: T.cy};
-    cam.position.set(...P3(plek.x, plek.y, 1.7)); ctl.target.set(...P3(k[0], k[1], 3.5));
+    cam.position.set(...P3(plek.x, plek.y, 1.7)); ctl.target.set(...P3(k[0], k[1], 1.7)); // op ooghoogte recht vooruit kijken (hoger kijken mag niet: de camera schuift dan omhoog en je ziet vooral dak)
   } else {
     // vanaf de tuinkant, schuin van boven: dan zie je de achtergevel en de schaduw in de tuin
     const R = T ? Math.max(T.x1 - T.x0, T.y1 - T.y0) : 25, d = Math.max(26, R * 1.5), k = EIGEN ? EIGEN.mid : [T?.cx || 0, T?.cy || 0];
