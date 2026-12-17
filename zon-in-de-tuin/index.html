@@ -876,8 +876,10 @@ async function start3D() {
   let env = null;
   try { const {RoomEnvironment} = await import('three/addons/environments/RoomEnvironment.js'); env = new THREE.PMREMGenerator(ren).fromScene(new RoomEnvironment(), .04).texture; } catch (e) {}
   D3 = {THREE, ren, scene, cam, ctl, zonL, hemi, wereld, dingen, lucht, el, env, C: new THREE.Vector3()};
-  D3.zoom = f => { const v = cam.position.clone().sub(ctl.target).multiplyScalar(f); cam.position.copy(ctl.target).add(v); ctl.update(); render3D(); };
-  ctl.addEventListener('change', render3D);
+  D3.zoom = f => { const v = cam.position.clone().sub(ctl.target).multiplyScalar(f); cam.position.copy(ctl.target).add(v); D3.grens(); ctl.update(); render3D(); };
+  // camera mag omhoog kijken (naar een flat), maar komt nooit lager dan 1 m boven de grond
+  D3.grens = () => { ctl.maxPolarAngle = Math.PI / 2 + Math.asin(Math.max(-1, Math.min(1, (ctl.target.y - 1) / cam.position.distanceTo(ctl.target)))); };
+  ctl.addEventListener('change', () => { D3.grens(); render3D(); });
   new ResizeObserver(maat3D).observe(el);
   if (A) bouw3D();
   maat3D(); status('');
@@ -1179,11 +1181,11 @@ function cam3D(soort) {
   const uitHuis = (ux, uy) => { if (!EIGEN) return 0; const k = EIGEN.mid, B = EIGEN.bb; let t = 0; while (t < 60 && pip(k[0] + ux * t, k[1] + uy * t, EIGEN.voet)) t += .25;
     return t || Math.min(ux ? ((ux > 0 ? B[2] : B[0]) - k[0]) / ux : 1e9, uy ? ((uy > 0 ? B[3] : B[1]) - k[1]) / uy : 1e9); };
   if (soort === 'straat' && EIGEN) {
-    // vanaf de voorgevel naar de straat lopen tot 11 m voor de gevel, of tot net voor het pand aan de overkant
+    // vanaf de voorgevel naar de straat lopen tot 11 m voor de gevel (bij een hoog gebouw verder, zodat het in beeld past), of tot net voor het pand aan de overkant
     // ook het eigen pand telt: bij een L- of U-vorm ligt het midden in de inham en kan de lijn door de eigen vleugel gaan
     const k = EIGEN.mid, binnen = (x, y) => GEB.some(b => x >= b.bb[0] && x <= b.bb[2] && y >= b.bb[1] && y <= b.bb[3] && pip(x, y, b.voet));
-    const t = uitHuis(-bx, -by);
-    let d = t; while (d < t + 11 && !binnen(k[0] - bx * (d + 1), k[1] - by * (d + 1))) d += .25;
+    const t = uitHuis(-bx, -by), H = (EIGEN.at.b3_h_dak_max ?? A.g + 9) - A.g;
+    let d = t; while (d < t + Math.max(11, H * 1.1) && !binnen(k[0] - bx * (d + 1), k[1] - by * (d + 1))) d += .25;
     // achterhuis: door naar de straat; 3 m de rijbaan (of de eigen straatlijn) op en dan stoppen, ook als de straat smal is
     // (niet doorschieten naar de overkant); de stoep kan breed zijn, dus tot 12 m vrij zoeken; zonder straatgegevens na 6 m vrij
     const opStraat = (x, y) => WEGEN.some(w => pip(x, y, w)) || (A.lijn || []).some(l => l.some((p, i) => i && afstSeg(x, y, l[i - 1], p)[0] < 3));
@@ -1191,7 +1193,7 @@ function cam3D(soort) {
     if (d - t < 4) { let vrij = 0, op = 0; while (d < t + 45 && vrij < max && op < 3) { const x = k[0] - bx * d, y = k[1] - by * d, b = binnen(x, y);
       if (!b && opStraat(x, y)) op += .25; else if (op) { d -= .25; break; } vrij = b ? 0 : vrij + .25; d += .25; } }
     const zij = d - t > 6 && !binnen(k[0] - bx * d + by * 3, k[1] - by * d - bx * 3) ? 3 : 0;
-    cam.position.set(...P3(k[0] - bx * d + by * zij, k[1] - by * d - bx * zij, d - t < 6 ? 2.4 : 1.7)); ctl.target.set(...P3(k[0], k[1], 3.2));
+    cam.position.set(...P3(k[0] - bx * d + by * zij, k[1] - by * d - bx * zij, d - t < 6 ? 2.4 : 1.7)); ctl.target.set(...P3(k[0], k[1], H > 12 ? H * .4 : 3.2));
   } else if (soort === 'tuin' && T) {
     // een vrije plek in de tuin, ±9 m achter de achtergevel, recht achter het huis, met vrij zicht op het huis
     const k = EIGEN ? EIGEN.mid : [T.cx, T.cy];
@@ -1215,7 +1217,7 @@ function cam3D(soort) {
     const tx = (T ? T.cx : 0) * .6 + k[0] * .4, ty = (T ? T.cy : 0) * .6 + k[1] * .4;
     ctl.target.set(...P3(tx, ty, 2)); cam.position.set(...P3(tx + bx * d * .8, ty + by * d * .8, d * .95));
   }
-  ctl.update(); zon3D();
+  D3.grens(); ctl.update(); zon3D();
 }
 $('camOver').onclick = () => cam3D('over');
 $('camStraat').onclick = () => cam3D('straat');
