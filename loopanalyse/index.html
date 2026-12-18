@@ -224,7 +224,7 @@ th{color:var(--muted);font-weight:500}
  </div>
 </header>
 <main class="wrap" id="main"></main>
-<input type="file" id="fitIn" accept=".fit,.zip" class="sr" tabindex="-1" aria-hidden="true">
+<input type="file" id="fitIn" accept=".fit,.zip" multiple class="sr" tabindex="-1" aria-hidden="true">
 
 <script>
 'use strict';
@@ -425,13 +425,25 @@ function parseFit(buf){
  return {streams:s,laps:lp,sport,date:new Date((t0+F)*1000).toISOString(),ll:s.latlng[0]}}
 async function readActivity(buf){const u=new Uint8Array(buf,0,4);
  return parseFit(u[0]===0x50&&u[1]===0x4b?await unzipFirst(buf):buf)}
+async function readFit(file){const f=await readActivity(await file.arrayBuffer());
+ const sport=f.sport||(confirm(`Is ${file.name} een fietsrit? (OK = fietsen, Annuleren = hardlopen)`)?'bike':'run');
+ const id='fit-'+Date.parse(f.date)/1000;const d=new Date(f.date);
+ const act={id,name:file.name.replace(/\.(fit|zip)$/i,'').replace(/^\d+_ACTIVITY$/,''),sport,date:f.date,local:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19),dist:f.streams.distance.at(-1),moving:0,elapsed:f.streams.time.at(-1),ll:f.ll,file:true};
+ if(/^\d*$/.test(act.name))act.name=sport==='bike'?'Rit':'Run';
+ return {act,f}}
 async function openFile(file){
- try{setStatus('Bestand lezen…');const f=await readActivity(await file.arrayBuffer());
-  const sport=f.sport||(confirm('Is dit een fietsrit? (OK = fietsen, Annuleren = hardlopen)')?'bike':'run');
-  const id='fit-'+Date.parse(f.date)/1000;const d=new Date(f.date);
-  const act={id,name:file.name.replace(/\.(fit|zip)$/i,'').replace(/^\d+_ACTIVITY$/,''),sport,date:f.date,local:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19),dist:f.streams.distance.at(-1),moving:0,elapsed:f.streams.time.at(-1),ll:f.ll,file:true};
-  if(/^\d*$/.test(act.name))act.name=sport==='bike'?'Rit':'Run';
-  await showAct(id,act,f.streams,f.laps)}catch(e){setStatus(e.message,true)}}
+ try{setStatus('Bestand lezen…');const {act,f}=await readFit(file);await showAct(act.id,act,f.streams,f.laps)}catch(e){setStatus(e.message,true)}}
+async function openFiles(files){ // meerdere tegelijk: alleen analyseren en bewaren, daarna de lijst tonen
+ let added=0,had=0,bad=0;const rec={};
+ for(const [i,file] of files.entries()){setStatus(`Bestand ${i+1} van ${files.length} lezen…`);
+  try{const {act,f}=await readFit(file);
+   if(Object.values(db.acts).some(x=>!x.id.startsWith('demo')&&sameAct(x,act))){had++;continue}
+   const wind=lokaal?null:await getWind(act,f.streams.time[Math.floor(f.streams.time.length/2)]);
+   mem[act.id]={act,res:analyze(f.streams,f.laps,act.sport,wind,knownStops(act.id)),streams:f.streams};
+   storeSummary(act.id);for(const r of noteBest(act.id,act,f.streams))rec[r.split(' in ')[0]]=r;added++}
+  catch{bad++}}
+ view='list';render();
+ setStatus(`Klaar: ${added} toegevoegd${had?`, ${had} had je al`:''}${bad?`, ${bad} niet te lezen`:''}.${Object.keys(rec).length?' Nieuw record: '+Object.values(rec).join(', ')+'!':''}`,bad>0&&!added)}
 async function getWind(act,mid){
  try{const day=new Date(new Date(act.date).getTime()+mid*1000);const d=day.toISOString().slice(0,10);
   const old=(Date.now()-day)/864e5>80;
@@ -613,7 +625,7 @@ function renderList(){
  for(const a of Object.values(db.acts))if(!a.id.startsWith('demo')&&!items.find(x=>x.id===a.id))items.push(a);
  items.sort((a,b)=>new Date(b.date)-new Date(a.date));
  let h='';
- if(!items.length){h=`<div class="empty"><p><b>Nog geen activiteiten.</b></p><p>${auth?'Druk op <b>Ophalen</b> om je runs en ritten uit Garmin te laden.':garmin?'Koppel Garmin om je runs en ritten te laden, open een FIT-bestand, of bekijk eerst het voorbeeld.':'Open een FIT-bestand van je Garmin (Garmin Connect-website → activiteit → tandwiel → Origineel exporteren), of bekijk eerst het voorbeeld.'}</p><div class="acts" style="justify-content:center"><button id="eRun">Voorbeeld: hardlopen</button><button id="eBike">Voorbeeld: fietsen</button></div></div>`}
+ if(!items.length){h=`<div class="empty"><p><b>Nog geen activiteiten.</b></p><p>${auth?'Druk op <b>Ophalen</b> om je runs en ritten uit Garmin te laden.':garmin?'Koppel Garmin om je runs en ritten te laden, open een FIT-bestand, of bekijk eerst het voorbeeld.':'Open FIT-bestanden van je Garmin (Garmin Connect-website → activiteit → tandwiel → Origineel exporteren; meerdere tegelijk kan), of bekijk eerst het voorbeeld.'}</p><div class="acts" style="justify-content:center"><button id="eRun">Voorbeeld: hardlopen</button><button id="eBike">Voorbeeld: fietsen</button></div></div>`}
  else{h='<div class="list">'+items.map(a=>{const done=db.acts[a.id];const lost=done?done.events.reduce((s,e)=>s+e.loss,0):null;
   return `<button class="act" data-id="${esc(a.id)}"><div class="t">${a.sport==='bike'?'🚲':'🏃'} <span>${esc(a.name)}</span></div><div class="m">${fdate(a.local||a.date)} · ${km(a.dist)} km · ${fmtDur(a.moving)}</div><div style="margin-top:6px">${done?`<span class="tag ok">Geanalyseerd · ${fmtDur(lost)} verlies</span>`:'<span class="tag">Nog niet bekeken</span>'}</div></button>`}).join('')+'</div>'}
  h+=`<label class="note" style="display:flex;gap:10px;align-items:flex-start;margin-top:18px;cursor:pointer"><input type="checkbox" id="lokaal"${lokaal?' checked':''} style="margin-top:2px;flex:none;width:18px;height:18px;accent-color:var(--lime)"> <span>Alles op dit apparaat houden: geen kaart van OpenStreetMap en geen wind van Open-Meteo. Geldt voor runs die je hierna opent.</span></label>`;
@@ -1098,7 +1110,7 @@ function makeDemo(sport){
  return {streams:s,laps,wind}}
 
 /* ---------- start ---------- */
-$('#fitIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
+$('#fitIn').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length===1)openFile(fs[0]);else if(fs.length)openFiles(fs)};
 render();
 if('serviceWorker' in navigator&&online)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
