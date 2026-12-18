@@ -238,6 +238,8 @@ let actList=load('loop-list',[]);
 const mem={}; // id -> {act, res}
 const API='/api/garmin';
 const online=location.protocol.startsWith('http');
+const garmin=!location.hostname.endsWith('github.io'); // GitHub Pages heeft geen /api/garmin: alleen FIT-bestand en voorbeeld
+if(!garmin)document.querySelector('.tablink').remove();
 
 /* ---------- hulpjes ---------- */
 const $=s=>document.querySelector(s);
@@ -352,9 +354,7 @@ async function gapi(q,raw){
  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||('Garmin-fout '+r.status))}
  return raw?r.arrayBuffer():r.json()}
 async function connect(){
- if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Open intussen een FIT-bestand of het voorbeeld.',true);return}
- if(location.hostname.endsWith('github.io')){setStatus('Garmin werkt alleen in de versie op Netlify. Open een FIT-bestand of het voorbeeld.',true);return}
- const code=(prompt('Toegangscode (de LOOP_CODE die je in Netlify hebt gezet):')||'').trim();if(!code)return;
+ if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Open intussen een FIT-bestand of het voorbeeld.',true);return} const code=(prompt('Toegangscode (de LOOP_CODE die je in Netlify hebt gezet):')||'').trim();if(!code)return;
  auth={code:code.trim()};
  try{await gapi('?a=check');save(AUTH,auth);setStatus('Gekoppeld met Garmin.');await loadZones();await fetchList()}
  catch(e){auth=null;setStatus(e.message,true)}}
@@ -596,7 +596,7 @@ if(view==='detail')view='list';
 function render(){
  save('loop-view',view==='detail'?'list':view);
  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',(b.dataset.view===view||(view==='detail'&&b.dataset.view==='list'))?'page':'false'));
- $('#topActs').innerHTML=(auth?`<button class="primary" id="bFetch">Ophalen</button><button id="bOff">Ontkoppel</button>`:`<button class="primary" id="bConn">Koppel Garmin</button>`)+`<button id="bFile">FIT-bestand</button><button id="bDemo">Voorbeeld</button>`;
+ $('#topActs').innerHTML=(auth?`<button class="primary" id="bFetch">Ophalen</button><button id="bOff">Ontkoppel</button>`:garmin?`<button class="primary" id="bConn">Koppel Garmin</button>`:'')+`<button id="bFile"${garmin?'':' class="primary"'}>FIT-bestand</button><button id="bDemo">Voorbeeld</button>`;
  $('#bFetch')&&($('#bFetch').onclick=fetchList);$('#bOff')&&($('#bOff').onclick=disconnect);$('#bConn')&&($('#bConn').onclick=connect);
  $('#bFile').onclick=()=>$('#fitIn').click();
  $('#bDemo').onclick=()=>openAct(trendSport==='bike'?'demo-bike':'demo-run');
@@ -611,7 +611,7 @@ function renderList(){
  for(const a of Object.values(db.acts))if(!a.id.startsWith('demo')&&!items.find(x=>x.id===a.id))items.push(a);
  items.sort((a,b)=>new Date(b.date)-new Date(a.date));
  let h='';
- if(!items.length){h=`<div class="empty"><p><b>Nog geen activiteiten.</b></p><p>${auth?'Druk op <b>Ophalen</b> om je runs en ritten uit Garmin te laden.':'Koppel Garmin om je runs en ritten te laden, open een FIT-bestand, of bekijk eerst het voorbeeld.'}</p><div class="acts" style="justify-content:center"><button id="eRun">Voorbeeld: hardlopen</button><button id="eBike">Voorbeeld: fietsen</button></div></div>`}
+ if(!items.length){h=`<div class="empty"><p><b>Nog geen activiteiten.</b></p><p>${auth?'Druk op <b>Ophalen</b> om je runs en ritten uit Garmin te laden.':garmin?'Koppel Garmin om je runs en ritten te laden, open een FIT-bestand, of bekijk eerst het voorbeeld.':'Open een FIT-bestand van je Garmin (Garmin Connect-website → activiteit → tandwiel → Origineel exporteren), of bekijk eerst het voorbeeld.'}</p><div class="acts" style="justify-content:center"><button id="eRun">Voorbeeld: hardlopen</button><button id="eBike">Voorbeeld: fietsen</button></div></div>`}
  else{h='<div class="list">'+items.map(a=>{const done=db.acts[a.id];const lost=done?done.events.reduce((s,e)=>s+e.loss,0):null;
   return `<button class="act" data-id="${esc(a.id)}"><div class="t">${a.sport==='bike'?'🚲':'🏃'} <span>${esc(a.name)}</span></div><div class="m">${fdate(a.local||a.date)} · ${km(a.dist)} km · ${fmtDur(a.moving)}</div><div style="margin-top:6px">${done?`<span class="tag ok">Geanalyseerd · ${fmtDur(lost)} verlies</span>`:'<span class="tag">Nog niet bekeken</span>'}</div></button>`}).join('')+'</div>'}
  $('#main').innerHTML=h;
