@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vandaag – Loopanalyse</title>
+<meta name="theme-color" content="#18222c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE the same coach's notebook as Loopanalyse: plain, honest about missing data ("niet gemeten", "voorstel"), never alarmist
+   IDEA the morning check: mag ik vandaag hard trainen? one verdict, the few numbers behind it, and the session to do
+   PICTURE four signal tiles under the verdict, then a short session card; the week underneath as small bar/line charts
+   COLOUR asphalt band #18222c with reflective lime #d4f24a for the verdict; status goed/let op/laag always as icon + word (green/amber/red, never alone);
+          data marks one blue; heart-rate zones one blue ramp light->dark (Z1->Z5)
+   TYPE Outfit 600 + Inter
+   LAYOUT band with title, buttons, verdict and signal tiles; then session (left) and how-I-choose (right); then week charts, training and a table */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e151c);--ink:light-dark(#17222d,#e9f0f5);--muted:light-dark(#536371,#9db0bf);--line:light-dark(#d9e1e7,#26343f);
+--card:light-dark(#ffffff,#15212b);--soft:light-dark(#f1f5f8,#121c25);--band:#18222c;--bandink:#eef4f8;--lime:#d4f24a;--limeink:#18222c;
+--series:light-dark(#1b5f9e,#6fb0e6);
+--good:light-dark(#2f7d32,#7bd389);--warn:light-dark(#9a5b00,#f0b445);--bad:light-dark(#b42318,#ff7b70);
+--z1:light-dark(#c6dbef,#1f3d5c);--z2:light-dark(#8fbfe0,#2c5f8c);--z3:light-dark(#4f93c9,#4686c0);--z4:light-dark(#21649f,#7db6e8);--z5:light-dark(#0b3b6b,#c2e0fa)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;margin:0;letter-spacing:-.02em}
+a{color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{background:var(--band);color:var(--bandink);padding:clamp(18px,3vw,34px) 0 26px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:12px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05}
+.sub{margin:4px 0 0;font-size:15px;color:#b8c7d3}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.top button,.top .btn{background:transparent;color:var(--bandink);border-color:#3a4a58}
+.top button.primary{background:var(--lime);color:var(--limeink);border-color:transparent}
+#status{font-size:14px;color:#b8c7d3;margin-top:12px;min-height:21px}
+#status.err{color:#ffb4a8}
+.hero{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+.big{font:600 clamp(34px,5.5vw,58px)/1.05 Outfit,sans-serif;letter-spacing:-.03em;margin:0}
+.big em{font-style:normal;color:var(--lime)}
+.why{margin:0;font-size:16px;color:#c9d6df;max-width:760px}
+.tag{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:#24323f;color:#dfe8ee;white-space:nowrap;align-self:flex-start}
+.sigs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:6px}
+@media(max-width:900px){.sigs{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+.sig{background:#24323f;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.sig .n{font-size:13px;color:#b8c7d3}
+.sig b{font:600 26px/1.15 Outfit,sans-serif;white-space:nowrap}
+.sig b small{font:500 14px Inter,sans-serif;color:#b8c7d3;margin-left:4px}
+.sig .d{font-size:13px;color:#b8c7d3}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-top:4px}
+.st i{font-style:normal;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#18222c}
+.st.good i{background:#7bd389}.st.warn i{background:#f0b445}.st.bad i{background:#ff7b70}.st.none i{background:#5b6b78;color:#eef4f8}
+.st.good{color:#a9e6b3}.st.warn{color:#f6cf86}.st.bad{color:#ffaba3}.st.none{color:#b8c7d3}
+main{padding:24px 0 60px;display:flex;flex-direction:column;gap:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.panel h2{font-size:20px;margin-bottom:4px}
+.panel h3{font-size:16px;margin-bottom:2px}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.empty{color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:22px;text-align:center}
+/* sessie */
+.steps{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.step{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:4px 14px;align-items:center;background:var(--soft);border-radius:10px;padding:10px 14px}
+.step .w{font-weight:600}.step .t{font-size:14px;color:var(--muted)}
+.step .hr{font:600 18px Outfit,sans-serif;white-space:nowrap;text-align:right}
+.step .hr small{display:block;font:500 12px Inter,sans-serif;color:var(--muted)}
+@media(max-width:560px){.step{grid-template-columns:minmax(0,1fr) auto}.step .w{grid-column:1/-1}}
+.rules{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.rules b{color:var(--ink);font-weight:600}
+/* grafieken */
+.charts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:10px}
+@media(max-width:1100px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart{background:var(--soft);border-radius:12px;padding:12px 12px 6px}
+.chart .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;align-items:baseline}
+.chart .cap span{font-size:13px;color:var(--muted)}
+.chart svg{display:block;width:100%;height:auto;margin-top:6px;overflow:visible}
+.chart .lbl{font:11px Inter,sans-serif;fill:var(--muted)}
+.chart .lbl.cur{fill:var(--ink);font-weight:600}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .band{fill:light-dark(#dfe9f1,#1f2f3d)}
+.chart .ref{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:4 4}
+.chart .hit{fill:transparent;cursor:default}
+.chart .hit:hover,.chart .hit:focus{fill:light-dark(rgba(23,34,45,.06),rgba(233,240,245,.07));outline:none}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 10px;border-radius:8px;max-width:240px;opacity:0;transition:opacity .1s}
+#tip.on{opacity:1}
+/* training */
+.acts-l{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.ar{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:6px 16px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.ar:first-child{border-top:0;padding-top:0}
+.ar .nm{font-weight:600}.ar .m{font-size:13px;color:var(--muted)}
+.zb{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;background:var(--soft)}
+.zb i{display:block}
+.pill{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.pill.hard{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--ink)}
+@media(max-width:600px){.ar{grid-template-columns:minmax(0,1fr) auto}.ar .zb{grid-column:1/-1;order:3}}
+.zlg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:10px}
+.zlg span{display:flex;align-items:center;gap:6px}.zlg i{width:10px;height:10px;border-radius:3px}.zlg b{color:var(--ink);font-weight:600}
+details{margin-top:4px}
+summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}
+/* afgelopen 24 uur en slaapregelmaat (ideeën uit Garmin-dashboards, 9 dec): tijd loopt van links naar rechts, nacht als grijs vlak */
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:10px}
+@media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+.chart.tl svg{cursor:crosshair;touch-action:pan-y}
+.chart .night{fill:light-dark(#e6ecf1,#1c2a36)}
+.chart .zb1{fill:light-dark(#f7f9fb,#16222c)}.chart .zb2{fill:light-dark(#eef3f7,#1a2733)}
+.chart .xh{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+.chart .area{fill:color-mix(in srgb,var(--series) 16%,transparent)}
+:root{--s0:light-dark(#8fbfe0,#2c5f8c);--s1:light-dark(#f8d3a9,#7a4a1f);--s2:light-dark(#ee9a52,#c4732f);--s3:light-dark(#b8521b,#f5a25c)}
+.stk{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin-top:6px}
+.stk i{display:block;height:100%}
+.strow{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin-top:8px;font-size:14px}
+.strow b{font-weight:600;white-space:nowrap}
+.st2{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.st2 i{font-style:normal;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:var(--bg)}
+.st2.good i{background:var(--good)}.st2.warn i{background:var(--warn)}.st2.bad i{background:var(--bad)}.st2.none i{background:var(--muted)}
+.sumrow{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:6px;font-size:14px;color:var(--muted)}
+.sumrow b{color:var(--ink);font-weight:600}
+.tag.sync{background:#24323f}.tag.sync.old{background:#5a3d10;color:#ffe2b0}
+.goalf{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:4px 0 8px}
+.goalf label{display:flex;gap:6px;align-items:center;font-size:.9rem}
+.goalf select,.goalf input{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:36px}
+.goalf input[aria-invalid]{border-color:var(--bad)}
+.goalf .note{margin:0}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <div class="head">
+   <div class="logo"><svg width="40" height="40" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#24323f"/><path d="M6 19 H12 L15 12 L19 25 L22 17 H30" fill="none" stroke="#d4f24a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h1>Vandaag</h1><p class="sub">Mag ik vandaag hard trainen?</p></div></div>
+   <div class="acts" id="topActs"></div>
+  </div>
+  <div class="hero" id="hero"></div>
+  <div id="status" role="status"></div>
+ </div>
+</header>
+<main class="wrap" id="main"></main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+'use strict';
+/* ---------- opslag (loop-auth is dezelfde toegangscode als Loopanalyse) ---------- */
+const AUTH='loop-auth', KEY='loop-herstel';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let auth=load(AUTH,null), data=load(KEY,null);
+const API='/api/garmin', online=location.protocol.startsWith('http');
+
+/* ---------- hulpjes ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const iso=d=>d.toLocaleDateString('sv-SE');
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const wd=s=>new Date(s+'T12:00:00').toLocaleDateString('nl-NL',{weekday:'short'}).replace('.','');
+const fday=s=>new Date(s+'T12:00:00').toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+const hm=s=>{const m=Math.round(s/60);return `${Math.floor(m/60)}u${String(m%60).padStart(2,'0')}`};
+const mins=s=>Math.round(s/60);
+const arr=x=>Array.isArray(x)?x:(x?.hrvSummaries||x?.results||x?.data||[]);
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function setStatus(t,err){const e=$('#status');e.textContent=t||'';e.classList.toggle('err',!!err)}
+
+/* ---------- Garmin (via eigen Netlify-functie) ---------- */
+async function gapi(q){
+ if(!auth?.code)throw new Error('Nog niet gekoppeld met Garmin.');
+ const r=await fetch(API+q,{headers:{'x-loop-code':encodeURIComponent(auth.code)}});
+ if(r.status===401){auth=null;localStorage.removeItem(AUTH);render();throw new Error('Toegangscode klopt niet. Druk op "Koppel Garmin".')}
+ if(r.status===429)throw new Error('Even te veel verzoeken bij Garmin. Probeer het over een kwartier opnieuw.');
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||('Garmin-fout '+r.status))}
+ return r.json()}
+async function connect(){
+ if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Bekijk intussen het voorbeeld.',true);return}
+ const code=(prompt('Toegangscode (de LOOP_CODE die je in Netlify hebt gezet):')||'').trim();if(!code)return;
+ auth={code:code.trim()};
+ try{await gapi('?a=check');save(AUTH,auth);await fetchAll()}catch(e){auth=null;setStatus(e.message,true)}}
+async function fetchAll(){
+ try{setStatus('Herstel en training ophalen bij Garmin…');
+  const today=iso(new Date()),start=addDays(today,-7);
+  const [rec,list,zones,dag]=await Promise.all([gapi(`?a=herstel&start=${start}&end=${today}`),gapi('?a=list&limit=80'),gapi('?a=zones').catch(()=>null),gapi(`?a=dag&date=${today}&start=${addDays(today,-29)}`).catch(()=>null)]);
+  data={at:Date.now(),today,start,days:normDays(rec,start,today),acts:normActs(list,addDays(today,-27)),zones:normZones(zones),dag:normDag(dag)};
+  save(KEY,data);setStatus('Bijgewerkt om '+new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})+'.');render()}
+ catch(e){setStatus(e.message,true)}}
+
+function normDays(rec,start,end){
+ const m={};for(let d=start;d<=end;d=addDays(d,1))m[d]={date:d};
+ for(const h of arr(rec?.hrv)){const d=m[h.calendarDate];if(d&&h.lastNightAvg)d.hrv={avg:h.lastNightAvg,lo:h.baseline?.lowUpper??null,bl:h.baseline?.balancedLow??null,bu:h.baseline?.balancedUpper??null}}
+ for(const x of arr(rec?.sleep)){const s=x?.dailySleepDTO||x;const d=m[s?.calendarDate];if(d&&s.sleepTimeSeconds)d.sleep={secs:s.sleepTimeSeconds,score:s.sleepScores?.overall?.value??null}}
+ for(const s of arr(rec?.days)){const d=m[s.calendarDate];if(!d)continue;d.rhr=s.heartRate?.restingValue??null;d.bbMax=s.bodyBattery?.maxValue??null;d.bbNow=s.bodyBattery?.latestValue??null;d.stress=s.stress?.avgLevel??null}
+ return Object.values(m)}
+function normDag(r){if(!r)return null; // eindtijd komt als GMT zonder Z, bijv. 2026-12-09T07:10:00.0
+ const end=r.end?Date.parse(String(r.end).replace(/\.\d+$/,'')+'Z'):null;
+ return {hr:Array.isArray(r.hr)?r.hr:[],bb:Array.isArray(r.bb)?r.bb:[],end:Number.isFinite(end)?end:null,rhr:r.rhr??null,stress:r.stress||[],sleep:r.sleep||[]}}
+function normActs(list,start){
+ return arr(list).map(a=>({id:String(a.activityId),name:a.activityName||'Activiteit',type:a.activityType?.typeKey||'',start:(a.startTimeLocal||'').replace(' ','T'),
+  dur:a.duration||0,dist:a.distance||0,hr:a.averageHR||null,z:[1,2,3,4,5].map(i=>a['hrTimeInZone_'+i]||0),label:a.trainingEffectLabel||''}))
+  .filter(a=>a.start.slice(0,10)>=start)}
+function normZones(z){const d=(Array.isArray(z)?z:[]).find(x=>x.sport==='DEFAULT')||(Array.isArray(z)?z[0]:null);
+ return d&&d.zone1Floor?{fl:[d.zone1Floor,d.zone2Floor,d.zone3Floor,d.zone4Floor,d.zone5Floor],max:d.maxHeartRateUsed||null}:null}
+const zonesOf=D=>D.zones||{fl:[.5,.6,.7,.8,.9].map(p=>Math.round(p*190)),max:190,std:true};
+const isHard=a=>a.z[3]+a.z[4]>=600||/THRESHOLD|VO2|ANAEROBIC|SPEED|TEMPO|LACTATE/i.test(a.label);
+const sportNm=t=>/run/.test(t)?'Hardlopen':/cycl|bik/.test(t)?'Fietsen':/walk|hik/.test(t)?'Wandelen':/strength/.test(t)?'Kracht':'Training';
+
+/* ---------- opbouw: belasting van de laatste 7 dagen tegenover je gemiddelde week van de laatste 4 weken ---------- */
+// belasting = minuten per hartslagzone × zone (Z1 telt 1, Z5 telt 5); zonder zones: duur × 2
+const loadOf=a=>{const z=a.z.reduce((s,v)=>s+v,0);return z?a.z.reduce((s,v,i)=>s+v/60*(i+1),0):a.dur/60*2};
+function ramp(D){const T=D.today,wk=[0,1,2,3].map(w=>{const a=addDays(T,-27+w*7),b=addDays(T,-21+w*7),xs=D.acts.filter(x=>{const d=x.start.slice(0,10);return d>=a&&d<=b});
+  return {a,b,load:xs.reduce((s,x)=>s+loadOf(x),0),min:xs.reduce((s,x)=>s+x.dur/60,0),n:xs.length}});
+ const acute=wk[3],chronic=wk.reduce((s,w)=>s+w.load,0)/4,chronicMin=wk.reduce((s,w)=>s+w.min,0)/4;
+ const oldest=D.acts.map(a=>a.start.slice(0,10)).sort()[0],history=!!oldest&&oldest<=addDays(T,-21);
+ const ratio=chronic>0?acute.load/chronic:null;
+ const st=!history||ratio==null?'none':ratio<=1.3?'good':ratio<=1.5?'warn':'bad';
+ const word={good:ratio!=null&&ratio<0.8?'Rustiger dan normaal':'Goede opbouw',warn:'Snel opgebouwd',bad:'Te snel opgebouwd',none:'Nog aan het opbouwen'}[st];
+ const next=Math.max(20,Math.round(Math.min(acute.min*1.1||chronicMin*1.1,(chronicMin||acute.min)*1.3)/5)*5);
+ return {wk,acute,chronic,chronicMin,ratio,st,word,history,next}}
+
+/* ---------- slaapschuld: wat je de laatste 7 nachten sliep tegenover je slaapbehoefte uit Garmin ---------- */
+function debt(D){const T=D.today,by={};for(const s of D.dag?.sleep||[])by[s.d]=s;
+ const known=(D.dag?.sleep||[]).map(s=>s.need).filter(Boolean),dflt=known.at(-1)||480;
+ const nights=[...Array(7)].map((_,i)=>{const d=addDays(T,i-6),s=by[d];return s&&s.sec?{d,sec:s.sec,need:s.need||dflt,diff:s.sec/60-(s.need||dflt)}:{d}});
+ const got=nights.filter(n=>n.diff!=null),sum=got.reduce((s,n)=>s+n.diff,0);
+ const st=got.length<3?'none':sum>=-60?'good':sum>=-180?'warn':'bad';
+ return {nights,sum,st,need:dflt,got:got.length,fromGarmin:known.length>0}}
+
+/* ---------- oordeel ---------- */
+const PTS={good:0,warn:1,bad:2};
+const ST={good:['✓','Goed'],warn:['!','Let op'],bad:['✕','Laag'],none:['?','Onbekend']};
+function assess(D){
+ const T=D.today,day=D.days.find(d=>d.date===T)||{date:T},prev=D.days.filter(d=>d.date<T);
+ const sig=[];
+ // HRV van afgelopen nacht tegenover je eigen normale band
+ if(day.hrv){const h=day.hrv,st=h.bl==null?'good':h.avg>=h.bl?'good':h.avg>=(h.lo??h.bl)?'warn':'bad';
+  sig.push({k:'hrv',n:'HRV vannacht',v:h.avg,u:'ms',st,d:h.bl!=null?`normaal ${h.bl}–${h.bu}`:'Garmin leert nog',why:st==='good'?'':`HRV ${h.avg} ligt onder je normale band (${h.bl}–${h.bu}).`})}
+ else sig.push({k:'hrv',n:'HRV vannacht',v:'–',st:'none',d:'niet gemeten'});
+ // rusthartslag tegenover het gemiddelde van de dagen ervoor
+ const pr=prev.map(d=>d.rhr).filter(v=>v);const avg=mean(pr);
+ if(day.rhr&&pr.length>=3){const diff=day.rhr-avg,st=diff<=2?'good':diff<=5?'warn':'bad';
+  sig.push({k:'rhr',n:'Rusthartslag',v:day.rhr,u:'slagen',st,d:`gemiddeld ${Math.round(avg)}`,why:st==='good'?'':`Rusthartslag ${day.rhr} is ${Math.round(diff)} hoger dan normaal (${Math.round(avg)}).`})}
+ else sig.push({k:'rhr',n:'Rusthartslag',v:day.rhr||'–',u:day.rhr?'slagen':'',st:'none',d:day.rhr?'te weinig dagen om te vergelijken':'niet gemeten'});
+ // slaap
+ if(day.sleep){const s=day.sleep,st=s.score!=null?(s.score>=75?'good':s.score>=60?'warn':'bad'):(s.secs>=7*3600?'good':s.secs>=6*3600?'warn':'bad');
+  sig.push({k:'sleep',n:'Slaap',v:hm(s.secs),st,d:s.score!=null?`score ${s.score}`:'geen score',why:st==='good'?'':`Slaap ${hm(s.secs)}${s.score!=null?` (score ${s.score})`:''} is aan de korte of onrustige kant.`})}
+ else sig.push({k:'sleep',n:'Slaap',v:'–',st:'none',d:'geen slaap herkend'});
+ // body battery telt alleen als de slaap herkend is (anders laadt Garmin niet op)
+ if(day.sleep&&day.bbMax!=null){const st=day.bbMax>=70?'good':day.bbMax>=40?'warn':'bad';
+  sig.push({k:'bb',n:'Body battery',v:day.bbMax,u:'hoogste',st,d:day.bbNow!=null?`nu ${day.bbNow}`:'',why:st==='good'?'':`Body battery kwam maar tot ${day.bbMax}.`})}
+ else sig.push({k:'bb',n:'Body battery',v:day.bbMax??'–',u:day.bbMax!=null?'hoogste':'',st:'none',d:day.bbMax!=null?'telt niet zonder slaap':'niet gemeten'});
+ // belasting van de afgelopen 7 dagen
+ const acts=D.acts.filter(a=>a.start.slice(0,10)<T&&a.start.slice(0,10)>=D.start),hard=acts.filter(isHard),yHard=hard.some(a=>a.start.slice(0,10)===addDays(T,-1));
+ const R=ramp(D),fast=R.st==='bad';
+ const lst=yHard||hard.length>=3||fast?'warn':'good';
+ const load={k:'load',n:'Training 7 dagen',v:hard.length,u:'hard',st:lst,d:`${acts.length} trainingen, ${mins(acts.reduce((s,a)=>s+a.dur,0))} min`,
+  why:lst==='good'?'':yHard?'Gisteren was een harde training.':hard.length>=3?`Al ${hard.length} harde trainingen deze week.`:`Je bouwt snel op: deze week ${R.ratio.toFixed(1).replace('.',',')}× je gemiddelde week.`};
+ // stress van gisteren (Garmin: 0–25 rust, 26–50 laag, 51–75 middel, 76–100 hoog; negatief = niet gemeten)
+ const yd=addDays(T,-1),ys=(D.dag?.stress||[]).find(s=>s.d===yd),ylev=ys?.overallStressLevel??D.days.find(d=>d.date===yd)?.stress??null,yhi=ys?.highStressDuration||0;
+ let stress;
+ if(ylev!=null&&ylev>0){const st=ylev>50||yhi>=4*3600?'bad':ylev>35||yhi>=2*3600?'warn':'good';
+  stress={k:'stress',n:'Stress gisteren',v:ylev,u:'gem.',st,d:yhi?`${hm(yhi)} hoog`:'geen hoge stress',why:st==='good'?'':`Gisteren ${st==='bad'?'veel':'wat meer'} stress (gemiddeld ${ylev}${yhi?`, ${hm(yhi)} hoog`:''}).`}}
+ else stress={k:'stress',n:'Stress gisteren',v:'–',st:'none',d:'niet gemeten'};
+ const body=sig.filter(s=>s.st!=='none'),known=body.length;
+ const score=[...body,load,...(stress.st!=='none'?[stress]:[])].reduce((s,x)=>s+PTS[x.st],0);
+ const verdict=score>=4?'rust':score>=2||known<2?'rustig':'hard';
+ const why=[...sig,load,stress].map(s=>s.why).filter(Boolean);
+ const miss=sig.filter(s=>s.st==='none').map(s=>({hrv:'HRV',rhr:'rusthartslag',sleep:'slaap',bb:'body battery'})[s.k]);
+ const lst2=miss.length>1?miss.slice(0,-1).join(', ')+' en '+miss.at(-1):miss[0];
+ if(known<2)why.push(`Te weinig gegevens van vannacht (${lst2} ${miss.length>1?'ontbreken':'ontbreekt'}): dan kies ik de veilige kant.`);
+ else if(miss.length)why.push(`${lst2[0].toUpperCase()+lst2.slice(1)} ${miss.length>1?'ontbreken':'ontbreekt'}.`);
+ if(!why.length)why.push('Alles staat in het groen en je hebt de laatste dagen niet te hard getraind.');
+ return {sig:[...sig,load,stress],verdict,why,day,avg}}
+
+/* ---------- sessie bij het oordeel ---------- */
+function session(v,Z){const f=Z.fl;
+ if(v==='hard')return {t:'Intervallen (ongeveer 45 min)',rows:[
+  ['Inlopen','15 min rustig, de laatste minuten iets vlotter',`${f[1]+4}–${f[2]-2}`,'zone 2'],
+  ['Kern','5 × 3 min snel, tussendoor 2 min joggen of wandelen',`${f[3]}–${f[4]-1}`,'zone 4'],
+  ['Uitlopen','10 min rustig joggen en wandelen',`onder ${f[2]}`,'zone 1–2']],
+  tip:`Net weer begonnen? Doe 4 × 2 min. Kom je boven ${f[4]}, dan is het te hard. Op de fiets: 5 × 4 min in zone 4.`};
+ if(v==='rust')return {t:'Hersteldag',rows:[
+  ['Wandelen','20–30 min, rustig tempo',`onder ${f[1]}`,'zone 1'],
+  ['Losmaken','10 min rekken of mobiliteit','',''],
+  ['Slapen','Op tijd naar bed, horloge om','','']],
+  tip:'Rust is ook training: morgen ben je er sterker door.'};
+ return {t:'Rustig zone 2 (ongeveer 45 min)',rows:[
+  ['Warming-up','5 min stevig wandelen, 5 min heel rustig joggen',`${f[1]}–${f[1]+9}`,'oplopend'],
+  ['Kern','25–30 min: 4 min lopen, 1 min wandelen, 5 à 6 keer',`${f[1]+4}–${f[2]-2}`,'zone 2'],
+  ['Cooling-down','5 min wandelen',`onder ${f[1]-1}`,'zone 1']],
+  tip:`Boven ${f[2]}? Wandel tot je weer op ${f[1]+4} zit. Je moet in hele zinnen kunnen praten. Liever fietsen: 45–60 min in dezelfde zone.`}}
+
+/* ---------- kleine grafiek (één reeks, dus geen legenda) ---------- */
+function mini(o){
+ const W=300,H=118,pl=28,pr=6,pt=10,pb=22,n=o.vals.length,cw=(W-pl-pr)/n,ih=H-pt-pb;
+ const y=v=>pt+ih-(v-o.min)/(o.max-o.min)*ih;
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title)}, afgelopen ${n} dagen">`;
+ for(const g of o.ticks){s+=`<line class="grid" x1="${pl}" x2="${W-pr}" y1="${y(g)}" y2="${y(g)}"/><text class="lbl" x="${pl-6}" y="${y(g)+4}" text-anchor="end">${g}</text>`}
+ if(o.band)s+=`<rect class="band" x="${pl}" width="${W-pl-pr}" y="${y(o.band[1])}" height="${y(o.band[0])-y(o.band[1])}" rx="3"/><text class="lbl" x="${W-pr-4}" y="${y(o.band[1])+12}" text-anchor="end">normaal</text>`;
+ if(o.ref!=null)s+=`<line class="ref" x1="${pl}" x2="${W-pr}" y1="${y(o.ref)}" y2="${y(o.ref)}"/>`;
+ if(o.kind==='line'){let seg=[];const segs=[];o.vals.forEach((v,i)=>{if(v==null){if(seg.length)segs.push(seg);seg=[]}else seg.push([pl+cw*i+cw/2,y(v)])});if(seg.length)segs.push(seg);
+  for(const g of segs)s+=`<polyline points="${g.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round"/>`;
+  for(const g of segs)for(const p of g)s+=`<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="var(--series)" stroke="var(--soft)" stroke-width="2"/>`}
+ else o.vals.forEach((v,i)=>{const bw=Math.min(22,cw-8),x=pl+cw*i+(cw-bw)/2,b=y(o.min);
+  if(v==null){s+=`<text class="lbl" x="${x+bw/2}" y="${b-4}" text-anchor="middle">–</text>`;return}
+  const top=Math.min(y(v),b-2),r=Math.min(4,(b-top)/2);
+  s+=`<path d="M${x} ${b}V${top+r}Q${x} ${top} ${x+r} ${top}H${x+bw-r}Q${x+bw} ${top} ${x+bw} ${top+r}V${b}Z" fill="var(--series)"/>`});
+ o.dates.forEach((d,i)=>{const cur=i===n-1;s+=`<text class="lbl${cur?' cur':''}" x="${pl+cw*i+cw/2}" y="${H-6}" text-anchor="middle">${cur?'vand.':wd(d)}</text>`;
+  s+=`<rect class="hit" x="${pl+cw*i}" y="${pt-6}" width="${cw}" height="${ih+6}" tabindex="0" data-tip="${esc(fday(d)+': '+o.tip(i))}" aria-label="${esc(fday(d)+': '+o.tip(i))}"/>`});
+ return `<div class="chart"><div class="cap"><h3>${esc(o.title)}</h3><span>${esc(o.sub||'')}</span></div>${s}</svg></div>`}
+
+/* ---------- afgelopen 24 uur: tijdlijn met nacht als grijs vlak, kruisdraad en tooltip ---------- */
+const tm=t=>new Date(t).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+const TL={}; // gegevens per grafiek, voor de kruisdraad
+const NAR=matchMedia("(max-width:600px)"); // telefoon: smaller tekenvlak, dan blijft de tekst leesbaar
+NAR.addEventListener("change",()=>data&&render());
+function tline(o){
+ const W=NAR.matches?380:600,H=NAR.matches?210:190,pl=34,pr=34,pt=14,pb=24,iw=W-pl-pr,ih=H-pt-pb,t0=o.t0,t1=o.t1;
+ const x=t=>pl+(t-t0)/(t1-t0)*iw,y=v=>pt+ih-(v-o.min)/(o.max-o.min)*ih;
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title)}, laatste 24 uur" data-tl="${o.id}">`;
+ (o.bands||[]).forEach((b,i)=>{const a=Math.max(b.lo,o.min),c=Math.min(b.hi,o.max);if(c<=a)return;
+  s+=`<rect class="zb${i%2+1}" x="${pl}" width="${iw}" y="${y(c)}" height="${y(a)-y(c)}"/><text class="lbl" x="${W-pr+4}" y="${(y(a)+y(c))/2+4}">${esc(b.l)}</text>`});
+ for(const n of o.nights||[]){const a=Math.max(n[0],t0),b=Math.min(n[1],t1);if(b<=a)continue;
+  s+=`<rect class="night" x="${x(a)}" width="${x(b)-x(a)}" y="${pt}" height="${ih}" opacity=".85"/><text class="lbl" x="${x(a)+4}" y="${pt+12}">slaap</text>`}
+ for(const g of o.ticks){s+=`<line class="grid" x1="${pl}" x2="${W-pr}" y1="${y(g)}" y2="${y(g)}"/><text class="lbl" x="${pl-6}" y="${y(g)+4}" text-anchor="end">${g}</text>`}
+ const h3=3*36e5,first=Math.ceil(t0/h3)*h3;for(let t=first;t<=t1;t+=h3)s+=`<text class="lbl" x="${x(t)}" y="${H-6}" text-anchor="middle">${tm(t).slice(0,2)}u</text>`;
+ const segs=[];let seg=[];o.vals.filter(p=>p[0]>=t0&&p[0]<=t1).forEach((p,i,a)=>{if(i&&p[0]-a[i-1][0]>o.gap){segs.push(seg);seg=[]}seg.push(p)});if(seg.length)segs.push(seg);
+ for(const g of segs){const pts=g.map(p=>`${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  if(o.area)s+=`<polygon class="area" points="${x(g[0][0]).toFixed(1)},${y(o.min)} ${pts} ${x(g.at(-1)[0]).toFixed(1)},${y(o.min)}"/>`;
+  s+=`<polyline points="${pts}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round"/>`}
+ if(!segs.length)s+=`<text class="lbl" x="${W/2}" y="${pt+ih/2}" text-anchor="middle">nog geen gegevens</text>`;
+ s+=`<g class="xhg"></g><rect x="${pl}" y="${pt}" width="${iw}" height="${ih}" fill="transparent"/>`;
+ TL[o.id]={...o,W,H,pl,iw,pt,ih,x,y};
+ return `<div class="chart tl"><div class="cap"><h3>${esc(o.title)}</h3><span>${esc(o.sub||'')}</span></div>${s}</svg></div>`}
+function hookTl(){document.querySelectorAll('svg[data-tl]').forEach(svg=>{const C=TL[svg.dataset.tl];if(!C)return;const g=svg.querySelector('.xhg');
+ const vals=C.vals.filter(p=>p[0]>=C.t0&&p[0]<=C.t1);
+ const move=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*C.W,t=C.t0+(px-C.pl)/C.iw*(C.t1-C.t0);
+  if(!vals.length||px<C.pl||px>C.pl+C.iw){leave();return}
+  let lo=0,hi=vals.length-1;while(hi-lo>1){const m=(lo+hi)>>1;vals[m][0]<t?lo=m:hi=m}const p=Math.abs(vals[lo][0]-t)<Math.abs(vals[hi][0]-t)?vals[lo]:vals[hi];
+  if(Math.abs(p[0]-t)>C.gap){leave();return}
+  const X=C.x(p[0]),Y=C.y(p[1]);g.innerHTML=`<line class="xh" x1="${X}" x2="${X}" y1="${C.pt}" y2="${C.pt+C.ih}"/><circle cx="${X}" cy="${Y}" r="5" fill="var(--series)" stroke="var(--soft)" stroke-width="2"/>`;
+  tip.textContent=`${tm(p[0])}: ${C.fmt(p[1])}`;tip.classList.add('on');const w=tip.offsetWidth;
+  tip.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX-w/2))+'px';tip.style.top=Math.max(8,r.top+(Y/C.H)*r.height-tip.offsetHeight-12)+'px'};
+ const leave=()=>{g.innerHTML='';hideTip()};
+ svg.onpointermove=move;svg.onpointerdown=move;svg.onpointerleave=leave})}
+
+/* ---------- slaapregelmaat: per nacht een balk van inslapen tot wakker, op een klok van 20:00 tot 12:00 ---------- */
+const clk=ms=>{const d=new Date(ms);return d.getUTCHours()*60+d.getUTCMinutes()}; // 'lokale' Garmin-tijd staat als UTC-getal
+const from20=m=>(m-1200+1440)%1440,fmtM=m=>{m=Math.round(m+1200)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`};
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)**2)))};
+function sleepReg(D){
+ const T=D.today,n=30,dates=[...Array(n)].map((_,i)=>addDays(T,i-n+1)),by={};for(const s of D.dag.sleep||[])if(s.sl&&s.el)by[s.d]=s;
+ const W=NAR.matches?380:1000,H=220,pl=44,pr=8,pt=8,pb=24,iw=W-pl-pr,ih=H-pt-pb,cw=iw/n,y=m=>pt+m/960*ih; // 960 min = 20:00 tot 12:00
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Slaaptijden van de laatste ${n} nachten">`;
+ for(const m of [0,240,480,720,960])s+=`<line class="grid" x1="${pl}" x2="${W-pr}" y1="${y(m)}" y2="${y(m)}"/><text class="lbl" x="${pl-6}" y="${y(m)+4}" text-anchor="end">${fmtM(m)}</text>`;
+ const st=[],en=[];
+ dates.forEach((d,i)=>{const x=pl+cw*i,bw=Math.max(3,cw-4),r=by[d],lab=fday(d);
+  if(r){const a=Math.min(960,from20(clk(r.sl))),b=Math.min(960,Math.max(a+10,from20(clk(r.el))));st.push(a);en.push(b);
+   const t=`${lab}: ${fmtM(a)} – ${fmtM(b)} · ${hm(r.sec||0)}${r.score!=null?` · score ${r.score}`:''}`;
+   s+=`<rect x="${x+(cw-bw)/2}" y="${y(a)}" width="${bw}" height="${y(b)-y(a)}" rx="${Math.min(3,bw/2)}" fill="var(--series)"/><rect class="hit" x="${x}" y="${pt}" width="${cw}" height="${ih}" tabindex="0" data-tip="${esc(t)}" aria-label="${esc(t)}"/>`}
+  else s+=`<text class="lbl" x="${x+cw/2}" y="${y(480)}" text-anchor="middle">·</text><rect class="hit" x="${x}" y="${pt}" width="${cw}" height="${ih}" tabindex="0" data-tip="${esc(lab+': geen slaap herkend')}" aria-label="${esc(lab+': geen slaap herkend')}"/>`;
+  if(i%7===n%7-1||i===n-1)s+=`<text class="lbl${i===n-1?' cur':''}" x="${x+cw/2}" y="${H-6}" text-anchor="middle">${i===n-1?'vannacht':esc(new Date(d+'T12:00:00').toLocaleDateString('nl-NL',{day:'numeric',month:'short'}))}</text>`});
+ const ms=st.length?mean(st):null,me=en.length?mean(en):null;
+ if(ms!=null)s+=`<line class="ref" x1="${pl}" x2="${W-pr}" y1="${y(ms)}" y2="${y(ms)}"/><line class="ref" x1="${pl}" x2="${W-pr}" y1="${y(me)}" y2="${y(me)}"/>`;
+ s+='</svg>';
+ const spread=st.length>=5?Math.round(sd(st)):null,status=spread==null?'none':spread<=30?'good':spread<=60?'warn':'bad';
+ const word={good:'Regelmatig',warn:'Wisselend',bad:'Onregelmatig',none:'Te weinig nachten'}[status],ico={good:'✓',warn:'!',bad:'✕',none:'?'}[status];
+ return `<section class="panel"><h2>Slaapregelmaat</h2><p class="note" style="margin-top:0">Elke balk is een nacht, van inslapen (boven) tot wakker worden (onder). Stippellijnen: je gemiddelde.</p>
+  <div class="sumrow"><span class="st2 ${status}"><i aria-hidden="true">${ico}</i>${word}</span>
+  ${ms!=null?`<span>Naar bed gemiddeld <b>${fmtM(ms)}</b>${spread!=null?` (± ${spread} min)`:''}</span><span>Op <b>${fmtM(me)}</b></span>`:''}
+  <span>Herkend: <b>${st.length} van ${n}</b> nachten</span></div>
+  <div class="chart" style="margin-top:10px">${s}</div>
+  <p class="note">${status==='none'?'Draag je horloge een paar nachten en sync daarna, dan zie je hier je ritme.':st.length<n*0.8?`Garmin herkende ${n-st.length} nachten niet. Zet in de Garmin Connect-app je slaaptijden goed en draag het horloge iets strakker.`:'Rond hetzelfde tijdstip naar bed (binnen een half uur) helpt je HRV en herstel het meest.'}</p></section>`}
+
+/* ---------- afgelopen 24 uur: paneel met hartslag, body battery en stress ---------- */
+function dayPanel(D,Z){const G=D.dag;if(!G)return '';
+ const t1=G.end||(G.hr.at(-1)?.[0])||Date.now(),t0=t1-864e5,nights=(G.sleep||[]).map(s=>[s.s,s.e]);
+ const hv=G.hr.filter(p=>p[0]>=t0).map(p=>p[1]),hmin=Math.min(...hv,60),hmax=Math.max(...hv,Z.fl[2]);
+ const lo=Math.max(30,Math.floor((hmin-5)/10)*10),hi=Math.ceil((hmax+5)/10)*10,f=Z.fl;
+ const bands=[{lo:0,hi:f[0],l:'rust'},{lo:f[0],hi:f[1],l:'Z1'},{lo:f[1],hi:f[2],l:'Z2'},{lo:f[2],hi:f[3],l:'Z3'},{lo:f[3],hi:f[4],l:'Z4'},{lo:f[4],hi:250,l:'Z5'}];
+ const tk=[lo,Math.round((lo+hi)/20)*10,hi];
+ const hr=tline({id:'hr',title:'Hartslag',sub:G.rhr?`rusthartslag ${G.rhr}`:'slagen per minuut',vals:G.hr,t0,t1,min:lo,max:hi,ticks:tk,bands,nights,gap:20*60e3,fmt:v=>`${v} slagen/min`});
+ const bb=tline({id:'bb',title:'Body battery',sub:'0–100',vals:G.bb,t0,t1,min:0,max:100,ticks:[0,50,100],nights,gap:45*60e3,area:true,fmt:v=>`body battery ${v}`});
+ const SC=[['restStressDuration','rust','--s0'],['lowStressDuration','laag','--s1'],['mediumStressDuration','middel','--s2'],['highStressDuration','hoog','--s3']];
+ const day=d=>(G.stress||[]).find(r=>r.d===d),row=(lab,r)=>{if(!r)return `<div class="strow"><span>${lab}</span><span class="note" style="margin:0">niet gemeten</span><b></b></div>`;
+  const tot=SC.reduce((s,c)=>s+(r[c[0]]||0),0);
+  return `<div class="strow"><span>${lab}</span><div class="stk" role="img" aria-label="${esc(lab+': '+SC.map(c=>`${c[1]} ${hm(r[c[0]]||0)}`).join(', '))}">${tot?SC.map(c=>r[c[0]]?`<i style="width:${r[c[0]]/tot*100}%;background:var(${c[2]})" title="${c[1]}: ${hm(r[c[0]])}"></i>`:'').join(''):''}</div><b>${r.overallStressLevel!=null?'gem. '+r.overallStressLevel:''}</b></div>`};
+ const TBL=[];for(let t=Math.ceil(t0/36e5)*36e5;t<t1;t+=36e5){const h=G.hr.filter(p=>p[0]>=t&&p[0]<t+36e5).map(p=>p[1]),b=G.bb.filter(p=>p[0]>=t&&p[0]<t+36e5).map(p=>p[1]);TBL.push([t,h.length?Math.round(mean(h)):null,h.length?Math.max(...h):null,b.length?b.at(-1):null])}
+ return `<section class="panel"><h2>Afgelopen 24 uur</h2><p class="note" style="margin-top:0">Gegevens tot ${tm(t1)}. Grijs = slaap. Beweeg over een grafiek voor de waarde.</p>
+  <div class="dgrid">${hr}<div>${bb}
+   <div class="chart" style="margin-top:14px"><div class="cap"><h3>Stress</h3><span>tijd per niveau</span></div>${row('Gisteren',day(addDays(D.today,-1)))}${row('Vandaag',day(D.today))}
+    <div class="zlg">${SC.map(c=>`<span><i style="background:var(${c[2]})"></i>${c[1]}</span>`).join('')}</div></div></div></div>
+  <details><summary>Als tabel</summary><div class="scroll"><table><thead><tr><th>Uur</th><th>Hartslag gem.</th><th>Hartslag max</th><th>Body battery</th></tr></thead><tbody>
+   ${TBL.map(r=>`<tr><td>${tm(r[0])}</td><td>${r[1]??'–'}</td><td>${r[2]??'–'}</td><td>${r[3]??'–'}</td></tr>`).join('')}</tbody></table></div></details></section>`}
+/* ---------- paneel opbouw + slaapschuld ---------- */
+const STI={good:'✓',warn:'!',bad:'✕',none:'?'};
+const nr=v=>v.toFixed(1).replace('.',',');
+function loadPanel(D){const R=ramp(D),S=D.dag?debt(D):null;
+ // opbouw: schaal 0–2× met de veilige zone 0,8–1,3 (statuskleur + woord + streep, nooit kleur alleen)
+ const W=NAR.matches?380:520,x=v=>14+Math.min(2,v)/2*(W-28);
+ let sc=`<svg viewBox="0 0 ${W} 58" role="img" aria-label="Opbouw: ${R.ratio!=null?nr(R.ratio)+' keer':'onbekend'} je gemiddelde week">`;
+ for(const [a,b,c,l] of [[0,.8,'var(--line)','rustig'],[.8,1.3,'var(--good)','goed'],[1.3,1.5,'var(--warn)','snel'],[1.5,2,'var(--bad)','te snel']])
+  sc+=`<rect x="${x(a)}" y="18" width="${x(b)-x(a)-2}" height="10" rx="3" fill="${c}" opacity="${c==='var(--line)'?1:.55}"/><text class="lbl" x="${(x(a)+x(b))/2}" y="44" text-anchor="middle">${l}</text>`;
+ for(const t of [0,1,2])sc+=`<text class="lbl" x="${x(t)}" y="12" text-anchor="middle">${t}×</text>`;
+ if(R.ratio!=null)sc+=`<path d="M${x(R.ratio)-7} 4 L${x(R.ratio)+7} 4 L${x(R.ratio)} 15Z" fill="var(--ink)"/><line x1="${x(R.ratio)}" x2="${x(R.ratio)}" y1="14" y2="32" stroke="var(--ink)" stroke-width="2"/>`;
+ sc+='</svg>';
+ const mx=Math.max(...R.wk.map(w=>w.load),1),WL=['3 wk terug','2 wk terug','vorige week','laatste 7 dgn'];
+ let wb=`<svg viewBox="0 0 ${W} 120" role="img" aria-label="Belasting per week, laatste 4 weken">`;const cw=(W-20)/4;
+ R.wk.forEach((w,i)=>{const h=w.load/mx*76,bx=10+cw*i+cw*.2,bw=cw*.6,top=92-h,t=`${WL[i]}: ${mins(w.min*60)} min, belasting ${Math.round(w.load)}, ${w.n} trainingen`;
+  wb+=w.load?`<path d="M${bx} 92V${top+4}Q${bx} ${top} ${bx+4} ${top}H${bx+bw-4}Q${bx+bw} ${top} ${bx+bw} ${top+4}V92Z" fill="var(--series)" opacity="${i===3?1:.55}"/>`:`<text class="lbl" x="${bx+bw/2}" y="88" text-anchor="middle">–</text>`;
+  wb+=`<text class="lbl" x="${bx+bw/2}" y="${Math.max(12,top-5)}" text-anchor="middle">${Math.round(w.min)} min</text><text class="lbl${i===3?' cur':''}" x="${bx+bw/2}" y="110" text-anchor="middle">${WL[i]}</text><rect class="hit" x="${10+cw*i}" y="0" width="${cw}" height="100" tabindex="0" data-tip="${esc(t)}" aria-label="${esc(t)}"/>`});
+ if(R.chronic)wb+=`<line class="ref" x1="10" x2="${W-10}" y1="${92-R.chronic/mx*76}" y2="${92-R.chronic/mx*76}"/>`;
+ wb+='</svg>';
+ const rText=R.st==='none'?`Minder dan 3 weken aan trainingen bekend. Bouw rustig op: hooguit 10% meer per week. Volgende 7 dagen: ongeveer <b>${R.next} min</b>.`
+  :`Laatste 7 dagen <b>${Math.round(R.acute.min)} min</b>, je gemiddelde week <b>${Math.round(R.chronicMin)} min</b>. Gewogen naar zone (Z1 telt 1, Z5 telt 5) is dat <b>${nr(R.ratio)}×</b> zo zwaar. ${R.st==='good'?(R.ratio<0.8?'Rustige week; prima na een drukke periode.':'Je bouwt in een veilig tempo op.'):'Te snel opbouwen is een bekende oorzaak van blessures als je weer begint. Doe een paar dagen rustiger.'} Volgende 7 dagen: hooguit <b>${R.next} min</b>.`;
+ const op=`<div class="chart"><div class="cap"><h3>Opbouw</h3><span>laatste 7 dagen tegen je gemiddelde week (4 weken)</span></div>
+  <div class="sumrow"><span class="st2 ${R.st}"><i aria-hidden="true">${STI[R.st]}</i>${R.word}</span></div>${sc}${wb}<p class="note" style="margin-top:4px">${rText}</p></div>`;
+ // slaapschuld: per nacht te kort (onder de nul) of extra (boven de nul), ten opzichte van wat je nodig had
+ let sl='';
+ if(S){const lim=Math.max(90,...S.nights.filter(n=>n.diff!=null).map(n=>Math.abs(n.diff))),H=130,y0=60,yy=v=>y0-v/lim*48,cw2=(W-40)/7;
+  let sv=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Slaap per nacht tegenover je slaapbehoefte, laatste 7 nachten">`;
+  sv+=`<line class="grid" x1="34" x2="${W-6}" y1="${y0}" y2="${y0}"/><text class="lbl" x="28" y="${y0+4}" text-anchor="end">0</text><text class="lbl" x="28" y="${yy(lim)+4}" text-anchor="end">+${hm(lim*60)}</text><text class="lbl" x="28" y="${yy(-lim)+4}" text-anchor="end">−${hm(lim*60)}</text>`;
+  S.nights.forEach((n,i)=>{const bx=34+cw2*i+cw2*.2,bw=cw2*.6,lab=fday(n.d);
+   if(n.diff==null){sv+=`<text class="lbl" x="${bx+bw/2}" y="${y0-4}" text-anchor="middle">·</text>`}
+   else{const a=Math.min(yy(0),yy(n.diff)),h=Math.max(2,Math.abs(yy(n.diff)-yy(0)));sv+=`<rect x="${bx}" y="${a}" width="${bw}" height="${h}" rx="3" fill="${n.diff<0?'var(--s2)':'var(--series)'}"/>`}
+   const t=n.diff==null?`${lab}: geen slaap herkend`:`${lab}: ${hm(n.sec)} geslapen, nodig ${hm(n.need*60)}: ${n.diff<0?'tekort '+hm(-n.diff*60):'extra '+hm(n.diff*60)}`;
+   sv+=`<text class="lbl${i===6?' cur':''}" x="${bx+bw/2}" y="${H-6}" text-anchor="middle">${i===6?'vannacht':wd(n.d)}</text><rect class="hit" x="${34+cw2*i}" y="4" width="${cw2}" height="${H-20}" tabindex="0" data-tip="${esc(t)}" aria-label="${esc(t)}"/>`});
+  sv+='</svg>';
+  const w={good:S.sum>=0?'Uitgerust':'Klein tekort',warn:'Slaaptekort',bad:'Flink slaaptekort',none:'Te weinig nachten'}[S.st];
+  const sText=S.st==='none'?'Minder dan 3 nachten herkend deze week. Sync je horloge na het opstaan.'
+   :`${S.sum<0?`Samen <b>${hm(-S.sum*60)} tekort</b>`:`Samen <b>${hm(S.sum*60)} extra</b>`} over ${S.got} nachten, met een behoefte van ${hm(S.need*60)} per nacht${S.fromGarmin?' (uit Garmin)':' (standaard 8 uur)'}. ${S.st==='good'?'':`Een half uur eerder naar bed, een paar avonden, haalt dat in.`}`;
+  sl=`<div class="chart"><div class="cap"><h3>Slaapschuld</h3><span>laatste 7 nachten tegen je slaapbehoefte</span></div>
+   <div class="sumrow"><span class="st2 ${S.st}"><i aria-hidden="true">${STI[S.st]}</i>${w}</span></div>${sv}
+   <div class="zlg"><span><i style="background:var(--s2)"></i>tekort</span><span><i style="background:var(--series)"></i>extra</span></div><p class="note" style="margin-top:4px">${sText}</p></div>`}
+ return `<section class="panel"><h2>Opbouw en slaapschuld</h2><div class="dgrid">${op}${sl}</div></section>`}
+/* ---------- doel: geschatte tijd op je doelafstand uit je runs (formule van Riegel: t2 = t1 × (d2/d1)^1,06) ---------- */
+const GOAL='loop-doel';
+const fmtT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const parseT=t=>{const p=String(t).trim().split(/[:.]/).map(Number);return p.length&&p.length<=3&&p.every(v=>Number.isFinite(v)&&v>=0)?p.reduce((s,v)=>s*60+v,0):null};
+const kmTxt=k=>String(k).replace('.',',')+' km';
+function goalPanel(D){const g=load(GOAL,{km:5,sec:1800}),dm=g.km*1000,T=D.today;
+ // alleen runs van minstens 40% van de doelafstand (en minstens 2 km), anders is de schatting te gokkerig
+ const runs=D.acts.filter(a=>/run/.test(a.type)&&a.dist>=Math.max(2000,dm*.4)&&a.dur>0).map(a=>({...a,est:a.dur*Math.pow(dm/a.dist,1.06)}));
+ const wk=[0,1,2,3].map(w=>{const a=addDays(T,-27+w*7),b=addDays(T,-21+w*7),xs=runs.filter(x=>{const d=x.start.slice(0,10);return d>=a&&d<=b});
+  return {best:xs.length?xs.reduce((m,x)=>x.est<m.est?x:m):null,n:xs.length}});
+ const best=runs.length?runs.reduce((m,x)=>x.est<m.est?x:m):null,gap=best?best.est-g.sec:null;
+ const st=!best?'none':gap<=0?'good':'warn',word=!best?'Nog geen run om te schatten':gap<=0?'Gehaald':`Nog ${fmtT(gap)} te gaan`;
+ const W=NAR.matches?380:520,H=150,pl=44,pr=10,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb,vals=wk.map(w=>w.best?.est).filter(Boolean);
+ const lo=Math.min(g.sec,...vals)*.97,hi=Math.max(g.sec,...vals)*1.03,y=v=>pt+(v-lo)/(hi-lo)*ih,x=i=>pl+iw*(i+.5)/4,WL=['3 wk terug','2 wk terug','vorige week','laatste 7 dgn'];
+ let sv=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Geschatte tijd op ${kmTxt(g.km)} per week, met je doel ${fmtT(g.sec)}">`;
+ sv+=`<line class="ref" x1="${pl}" x2="${W-pr}" y1="${y(g.sec)}" y2="${y(g.sec)}"/><text class="lbl" x="${pl-6}" y="${y(g.sec)+4}" text-anchor="end">doel</text>`;
+ sv+=`<text class="lbl" x="${pl-6}" y="${pt+4}" text-anchor="end">${fmtT(lo)}</text><text class="lbl" x="${pl-6}" y="${pt+ih+4}" text-anchor="end">${fmtT(hi)}</text>`;
+ const pts=wk.map((w,i)=>w.best?[x(i),y(w.best.est)]:null).filter(Boolean);
+ if(pts.length>1)sv+=`<path d="M${pts.map(p=>p.join(' ')).join('L')}" fill="none" stroke="var(--series)" stroke-width="2"/>`;
+ wk.forEach((w,i)=>{const t=w.best?`${WL[i]}: beste schatting ${fmtT(w.best.est)} uit "${w.best.name}" (${kmTxt((w.best.dist/1000).toFixed(1))} in ${fmtT(w.best.dur)})`:`${WL[i]}: geen run van ${kmTxt(Math.max(2,g.km*.4))} of langer`;
+  sv+=w.best?`<circle cx="${x(i)}" cy="${y(w.best.est)}" r="5" fill="var(--series)" stroke="var(--soft)" stroke-width="2"/><text class="lbl" x="${x(i)}" y="${y(w.best.est)-9}" text-anchor="middle">${fmtT(w.best.est)}</text>`:`<text class="lbl" x="${x(i)}" y="${pt+ih/2}" text-anchor="middle">–</text>`;
+  sv+=`<text class="lbl${i===3?' cur':''}" x="${x(i)}" y="${H-8}" text-anchor="middle">${WL[i]}</text><rect class="hit" x="${pl+iw*i/4}" y="0" width="${iw/4}" height="${H-20}" tabindex="0" data-tip="${esc(t)}" aria-label="${esc(t)}"/>`});
+ sv+='</svg>';
+ const txt=!best?`Loop eens ${kmTxt(Math.max(2,g.km*.4))} of meer, dan schat ik je tijd op ${kmTxt(g.km)}.`
+  :`Beste schatting: <b>${fmtT(best.est)}</b> op ${kmTxt(g.km)} (uit "${esc(best.name)}", ${esc(fday(best.start.slice(0,10)))}). Je doel is <b>${fmtT(g.sec)}</b>: ${(fmtT(g.sec/g.km))} per km.${gap>0?` Rustige kilometers in zone 2 en één keer per week tempo brengen je daar.`:' Tijd voor een nieuw doel?'}`;
+ return `<section class="panel"><h2>Doel</h2><div class="dgrid"><div class="chart"><div class="cap"><h3>Mijn doel</h3><span>hoger in de grafiek is sneller</span></div>
+  <div class="goalf"><label>Afstand <select id="gKm">${[5,10,15,21.1].map(k=>`<option value="${k}"${k===g.km?' selected':''}>${kmTxt(k)}</option>`).join('')}</select></label>
+  <label>Tijd <input id="gT" inputmode="numeric" value="${fmtT(g.sec)}" aria-describedby="gHelp" size="7"></label><span id="gHelp" class="note">bijv. 29:30 of 1:55:00</span></div>
+  <div class="sumrow"><span class="st2 ${st}"><i aria-hidden="true">${STI[st]}</i>${word}</span></div><p class="note" style="margin-top:4px">${txt}</p></div>
+  <div class="chart"><div class="cap"><h3>Geschatte tijd per week</h3><span>beste run van de week, omgerekend</span></div>${sv}</div></div></section>`}
+function hookGoal(){const k=$('#gKm'),t=$('#gT');if(!k)return;
+ const upd=()=>{const s=parseT(t.value);if(!s||s<60){t.setAttribute('aria-invalid','true');return}t.removeAttribute('aria-invalid');save(GOAL,{km:+k.value,sec:s});render()};
+ k.onchange=upd;t.onchange=upd}
+function syncTag(D){const t=D.dag?.end;if(!t)return '';const m=Math.round((Date.now()-t)/60e3),old=m>240;
+ const ago=m<60?`${m} min geleden`:m<1440?`${Math.floor(m/60)} uur geleden`:`${Math.floor(m/1440)} dag${m>=2880?'en':''} geleden`;
+ return `<span class="tag sync${old?' old':''}">Horloge gesynct ${tm(t)} · ${ago}${old?': sync je horloge':''}</span>`}
+
+/* ---------- weergave ---------- */
+function render(){
+ $('#topActs').innerHTML=(auth?`<button class="primary" id="bFetch">Ophalen</button>`:`<button class="primary" id="bConn">Koppel Garmin</button>`)
+  +`<button id="bDemo">Voorbeeld</button><a class="btn" href="index.html">Activiteiten</a>`;
+ $('#bFetch')&&($('#bFetch').onclick=fetchAll);$('#bConn')&&($('#bConn').onclick=connect);
+ $('#bDemo').onclick=()=>{data=demo();render();setStatus('Voorbeeld met nepgegevens. Druk op Ophalen of Koppel Garmin voor je eigen gegevens.')};
+ if(!data){$('#hero').innerHTML=`<p class="big">Eerst <em>gegevens</em> nodig.</p><p class="why">${auth?'Druk op <b>Ophalen</b> om HRV, slaap, rusthartslag en je trainingen uit Garmin te laden.':'Koppel Garmin (dezelfde toegangscode als Loopanalyse) of bekijk eerst het voorbeeld.'}</p>`;$('#main').innerHTML='';return}
+ const D=data,Z=zonesOf(D),A=assess(D),S=session(A.verdict,Z);
+ const old=D.today!==iso(new Date());
+ const big={hard:'Vandaag mag het <em>hard</em>.',rustig:'Vandaag <em>rustig</em>: zone 2.',rust:'Vandaag <em>rust</em>.'}[A.verdict];
+ $('#hero').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px">${D.demo?'<span class="tag">Voorbeeld met nepgegevens</span>':old?`<span class="tag">Gegevens van ${esc(fday(D.today))}: druk op Ophalen</span>`:''}${syncTag(D)}</div>
+  <p class="big">${big}</p><p class="why">${A.why.map(esc).join(' ')}</p>
+  <div class="sigs">${A.sig.map(s=>`<div class="sig"><span class="n">${esc(s.n)}</span><b>${esc(s.v)}${s.u?`<small>${esc(s.u)}</small>`:''}</b><span class="d">${esc(s.d||'')}</span><span class="st ${s.st}"><i aria-hidden="true">${ST[s.st][0]}</i>${ST[s.st][1]}</span></div>`).join('')}</div>`;
+
+ const days=D.days,dates=days.map(d=>d.date);
+ const hv=days.map(d=>d.hrv?.avg??null),bandD=[...days].reverse().find(d=>d.hrv?.bl!=null)?.hrv;
+ const hmax=Math.max(50,...hv.filter(v=>v),bandD?.bu||0);const hTop=Math.ceil(hmax/10)*10;
+ const rv=days.map(d=>d.rhr??null),rk=rv.filter(v=>v),rLo=Math.floor((Math.min(...rk,A.avg||99)-4)/5)*5,rHi=Math.ceil((Math.max(...rk,A.avg||0)+4)/5)*5;
+ const sv=days.map(d=>d.sleep?d.sleep.secs/3600:null),bv=days.map(d=>d.bbMax??null);
+ const charts=[
+  mini({title:'HRV per nacht',sub:'ms',vals:hv,dates,min:0,max:hTop,ticks:[0,hTop/2,hTop],band:bandD?[bandD.bl,bandD.bu]:null,tip:i=>hv[i]?`${hv[i]} ms`:'niet gemeten'}),
+  rk.length?mini({title:'Rusthartslag',sub:A.avg?`- - gemiddeld ${Math.round(A.avg)}`:'',kind:'line',vals:rv,dates,min:rLo,max:rHi,ticks:[rLo,rHi],ref:A.avg,tip:i=>rv[i]?`${rv[i]} slagen/min`:'niet gemeten'}):'',
+  mini({title:'Slaap',sub:'uren',vals:sv,dates,min:0,max:10,ticks:[0,5,10],band:[7,9],tip:i=>days[i].sleep?`${hm(days[i].sleep.secs)}${days[i].sleep.score!=null?`, score ${days[i].sleep.score}`:''}`:'geen slaap herkend'}),
+  mini({title:'Body battery',sub:'hoogste van de dag',vals:bv,dates,min:0,max:100,ticks:[0,50,100],tip:i=>bv[i]!=null?`hoogste ${bv[i]}${days[i].bbNow!=null?`, laatste ${days[i].bbNow}`:''}`:'niet gemeten'})];
+
+ const acts=D.acts.filter(a=>a.start.slice(0,10)>=D.start).sort((a,b)=>b.start.localeCompare(a.start));
+ const zt=[0,1,2,3,4].map(i=>acts.reduce((s,a)=>s+a.z[i],0)),ztt=zt.reduce((a,b)=>a+b,0);
+ const zbar=(z)=>{const t=z.reduce((a,b)=>a+b,0);return t?z.map((v,i)=>v?`<i style="width:${v/t*100}%;background:var(--z${i+1})" title="Z${i+1}: ${mins(v)} min"></i>`:'').join(''):''};
+
+ $('#main').innerHTML=`
+ <div class="grid">
+  <section class="panel"><h2>Voorstel: ${esc(S.t)}</h2>
+   <div class="steps">${S.rows.map(r=>`<div class="step"><span class="w">${esc(r[0])}</span><span class="t">${esc(r[1])}</span><span class="hr">${esc(r[2])}${r[3]?`<small>${esc(r[3])}</small>`:''}</span></div>`).join('')}</div>
+   <p class="note">${esc(S.tip)}</p>
+   <p class="note">${Z.std?'Standaardzones (max 190); koppel Garmin voor jouw eigen zones.':`Jouw zones uit Garmin: Z1 vanaf ${Z.fl[0]}, Z2 ${Z.fl[1]}, Z3 ${Z.fl[2]}, Z4 ${Z.fl[3]}, Z5 ${Z.fl[4]}.`}</p></section>
+  <section class="panel"><h2>Hoe ik kies</h2>
+   <ul class="rules">
+    <li><b>HRV</b>: binnen je normale band is goed, net eronder let op, ver eronder laag.</li>
+    <li><b>Rusthartslag</b>: tot 2 slagen boven je gemiddelde is goed, 3–5 let op, meer is laag.</li>
+    <li><b>Slaap</b>: score 75+ is goed, 60–74 let op. <b>Body battery</b>: 70+ is goed, 40–69 let op; telt alleen als de slaap herkend is.</li>
+    <li><b>Training</b>: gisteren hard, al 3 harde trainingen deze week, of meer dan 1,5× je gemiddelde week (opbouw), is let op. Hard = 10+ min in zone 4–5.</li>
+    <li><b>Stress gisteren</b>: gemiddeld tot 35 is goed, 36–50 of 2+ uur hoog let op, meer dan 50 of 4+ uur hoog is veel.</li>
+    <li>Telt het samen 4 of meer: <b>rust</b>. 2–3, of minder dan 2 cijfers van vannacht: <b>rustig</b>. Anders: <b>hard</b>.</li>
+   </ul>
+   <p class="note">Een voorstel, geen medisch advies. Voel je je ziek of heb je pijn: rust, wat de cijfers ook zeggen.</p></section>
+ </div>
+ ${dayPanel(D,Z)}
+ ${loadPanel(D)}
+ ${goalPanel(D)}
+ ${D.dag?sleepReg(D):''}
+ <section class="panel"><h2>Afgelopen week</h2><div class="charts">${charts.join('')}</div>
+  <details><summary>Als tabel</summary><div class="scroll"><table><thead><tr><th>Dag</th><th>HRV</th><th>Rusthartslag</th><th>Slaap</th><th>Score</th><th>Body battery</th><th>Stress</th></tr></thead><tbody>
+   ${days.map(d=>`<tr><td>${esc(fday(d.date))}</td><td>${d.hrv?.avg??'–'}</td><td>${d.rhr??'–'}</td><td>${d.sleep?hm(d.sleep.secs):'–'}</td><td>${d.sleep?.score??'–'}</td><td>${d.bbMax??'–'}</td><td>${d.stress??'–'}</td></tr>`).join('')}
+  </tbody></table></div></details></section>
+ <section class="panel"><h2>Training afgelopen 7 dagen</h2>
+  ${acts.length?`<div class="acts-l">${acts.map(a=>`<div class="ar"><div><div class="nm">${esc(a.name)}</div><div class="m">${esc(fday(a.start.slice(0,10)))} · ${esc(sportNm(a.type))} · ${mins(a.dur)} min${a.hr?` · gem. ${a.hr} slagen`:''}</div></div>
+   <div class="zb" role="img" aria-label="${esc('Tijd per zone: '+a.z.map((v,i)=>`Z${i+1} ${mins(v)} min`).join(', '))}">${zbar(a.z)}</div><span class="pill${isHard(a)?' hard':''}">${isHard(a)?'Hard':'Rustig'}</span></div>`).join('')}</div>
+   <div class="zlg">${zt.map((v,i)=>`<span><i style="background:var(--z${i+1})"></i>Z${i+1} <b>${mins(v)} min</b></span>`).join('')}${ztt?`<span>samen <b>${mins(ztt)} min</b></span>`:''}</div>`
+  :'<div class="empty">Geen trainingen in de afgelopen 7 dagen.</div>'}</section>`;
+ hookTl();hookGoal();
+}
+
+/* ---------- tooltip bij de grafieken ---------- */
+const tip=$('#tip');
+function showTip(el){const r=el.getBoundingClientRect();tip.textContent=el.dataset.tip;tip.classList.add('on');
+ const w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';tip.style.top=Math.max(8,r.top-tip.offsetHeight-6)+'px'}
+const hideTip=()=>tip.classList.remove('on');
+document.addEventListener('mouseover',e=>{const h=e.target.closest?.('.hit');h?showTip(h):hideTip()});
+document.addEventListener('focusin',e=>{const h=e.target.closest?.('.hit');h?showTip(h):hideTip()});
+addEventListener('scroll',hideTip,{passive:true});
+
+/* ---------- voorbeeld met nepgegevens ---------- */
+function demo(){
+ const today=iso(new Date()),start=addDays(today,-7),days=[];
+ const hrv=[44,47,42,45,43,46,41,37],rhr=[54,53,55,54,56,53,54,58],sl=[7.4,6.9,8.1,7.2,6.4,7.8,7.1,6.2],sc=[78,72,85,76,64,82,74,61],bb=[82,74,90,79,62,86,77,58];
+ for(let i=0;i<8;i++)days.push({date:addDays(start,i),hrv:{avg:hrv[i],lo:38,bl:40,bu:50},rhr:rhr[i],sleep:{secs:Math.round(sl[i]*3600),score:sc[i]},bbMax:bb[i],bbNow:i===7?52:Math.round(bb[i]*.35),stress:[28,34,22,30,41,25,31,38][i]});
+ // afstand: hardlopen rond 6 min/km, de laatste weken iets sneller; fietsen 25 km/u
+ const act=(d,h,name,type,dur,hr,z,label)=>({id:'demo-'+d,name,type,start:addDays(today,-d)+'T'+h,dur,hr,z,label,dist:Math.round(type==='running'?dur/(345+d*1.6+(isHard({z,label})?-12:0))*1000:dur/3600*25000)});
+ // dagverloop: nacht van ca. 23:30 tot 07:15, gisteren een harde training om 18:10
+ const now=Date.now(),t0=now-864e5,mid=new Date(today+'T00:00:00').getTime(),sS=mid-30*60e3,sE=mid+7.25*36e5,trS=mid-6*36e5+10*60e3,hr=[],bbv=[];
+ let bbl=86,seed=7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+ for(let t=Math.ceil(t0/3e5)*3e5;t<=now;t+=3e5){const sl=t>=sS&&t<sE,tr=t>=trS&&t<trS+45*60e3;
+  hr.push([t,Math.round(sl?52+rnd()*6:tr?135+rnd()*25:66+rnd()*16)]);
+  bbl=Math.max(5,Math.min(100,bbl+(sl?0.55:tr?-1.6:-0.22)));if(t%6e5===0)bbv.push([t,Math.round(bbl)])}
+ const sleep=[];for(let i=29;i>=0;i--){const d=addDays(today,-i);if([4,11,17,23].includes(i))continue;
+  const bed=Date.UTC(...addDays(d,-1).split('-').map((v,j)=>j===1?v-1:+v),23,0)+Math.round((rnd()-.4)*80)*60e3,wake=Date.UTC(...d.split('-').map((v,j)=>j===1?v-1:+v),7,15)+Math.round((rnd()-.5)*50)*60e3;
+  sleep.push({d,sl:bed,el:wake,s:i?bed:sS,e:i?wake:sE,sec:Math.round((wake-bed)/1000*0.93),score:Math.round(62+rnd()*28),need:470})}
+ const dag={hr,bb:bbv,end:now-12*60e3,rhr:53,sleep,stress:[{d:addDays(today,-1),restStressDuration:6.5*3600,lowStressDuration:5*3600,mediumStressDuration:3.2*3600,highStressDuration:1.1*3600,overallStressLevel:38},
+  {d:today,restStressDuration:1.2*3600,lowStressDuration:.6*3600,mediumStressDuration:.2*3600,highStressDuration:0,overallStressLevel:22}]};
+ return {demo:true,at:Date.now(),today,start,days,zones:null,dag,acts:[
+  act(1,'18:10:00','Voorbeeld: intervallen','running',2700,151,[300,600,600,840,360],'VO2MAX'),
+  act(3,'07:30:00','Voorbeeld: duurloop','running',2400,128,[240,1500,600,60,0],'AEROBIC_BASE'),
+  act(5,'12:15:00','Voorbeeld: fietsrit','cycling',3600,121,[900,2100,540,60,0],'AEROBIC_BASE'),
+  act(9,'07:40:00','Voorbeeld: rustige loop','running',1800,126,[300,1200,300,0,0],'AEROBIC_BASE'),act(12,'18:00:00','Voorbeeld: rustige loop','running',2100,129,[300,1350,450,0,0],'AEROBIC_BASE'),
+  act(16,'07:35:00','Voorbeeld: rustige loop','running',1800,124,[400,1200,200,0,0],'AEROBIC_BASE'),act(20,'12:00:00','Voorbeeld: fietsrit','cycling',2700,118,[800,1600,300,0,0],'AEROBIC_BASE'),
+  act(25,'07:45:00','Voorbeeld: rustige loop','running',1500,125,[300,1000,200,0,0],'AEROBIC_BASE')]}}
+
+render();
+if(auth&&online&&(!data||data.demo||data.today!==iso(new Date())||Date.now()-data.at>30*60e3))fetchAll();
+</script>
+</body>
+</html>

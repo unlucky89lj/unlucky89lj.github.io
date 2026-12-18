@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loopanalyse</title>
+<meta name="theme-color" content="#18222c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a personal training log: plain, encouraging, honest about what is a guess ("waarschijnlijk", "voorstel")
+   IDEA a coach's notebook beside the map: where did the time go, and why
+   PICTURE the route on a street map, coloured by speed, with numbered moments you can label
+   COLOUR asphalt band #18222c with reflective lime #d4f24a for the main action; speed is diverging blue (sneller) - grey - orange/red (trager);
+          causes are categorical and always carry a letter: S stilstand slate, H heuvel brown, W wind teal, M moe purple, P pijn red, ? amber, K jouw rondeknop
+   TYPE Outfit 600 + Inter
+   LAYOUT band with title, Garmin/FIT buttons and status; then list, detail or trend. Detail: figures, map + profile on the left, moments on the right (one column on a phone) */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e151c);--ink:light-dark(#17222d,#e9f0f5);--muted:light-dark(#536371,#9db0bf);--line:light-dark(#d9e1e7,#26343f);
+--card:light-dark(#ffffff,#15212b);--soft:light-dark(#f1f5f8,#121c25);--band:#18222c;--bandink:#eef4f8;--lime:#d4f24a;--limeink:#18222c;
+--fast2:light-dark(#1b5f9e,#6fb0e6);--fast1:light-dark(#6aa3d4,#3f7fb5);--same:light-dark(#9aa4ad,#6c7a86);--slow1:light-dark(#ef9a3c,#c97a28);--slow2:light-dark(#cf3f24,#ff6d4f);
+--c-stil:light-dark(#596b7c,#9fb2c3);--c-heuvel:light-dark(#8b5a2b,#d29a62);--c-wind:light-dark(#11817a,#4cc7bd);--c-moe:light-dark(#6a4fc0,#a690ff);
+--c-pijn:light-dark(#bf2459,#ff6f9f);--c-anders:light-dark(#9a6e00,#e0b234);--c-knop:var(--ink);--red:light-dark(#b42318,#ff7b70);
+--f1:light-dark(#d8d0f7,#3b3366);--f2:light-dark(#b3a3ef,#5546a0);--f3:light-dark(#8b72e0,#7461d0);--f4:light-dark(#6a4fc0,#977ff5);--f5:light-dark(#432b8f,#c9bbff);
+--gd2:light-dark(#123f6e,#a9d3f5);--gd1:light-dark(#3b84cc,#3a8be0);--gfl:light-dark(#b9c0c6,#4c5760);--gu1:light-dark(#dfa21a,#9a6a14);--gu2:light-dark(#d9611c,#f08a3a);--gu3:light-dark(#a3200f,#ffc8ae)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;margin:0;letter-spacing:-.02em}
+a{color:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{background:var(--band);color:var(--bandink);padding:clamp(18px,3vw,34px) 0 18px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05}
+.sub{margin:4px 0 0;font-size:15px;color:#b8c7d3}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:focus-visible,input:focus-visible,a:focus-visible,.act:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.top button{background:transparent;color:var(--bandink);border-color:#3a4a58}
+.top button.primary{background:var(--lime);color:var(--limeink);border-color:transparent}
+#status{font-size:14px;color:#b8c7d3;margin-top:12px;min-height:21px}
+#status.err{color:#ffb4a8}
+nav.tabs{display:flex;gap:4px;margin-top:14px}
+nav.tabs button{background:transparent;border:0;color:#b8c7d3;border-radius:8px 8px 0 0;min-height:40px}
+nav.tabs .tablink{color:#b8c7d3;text-decoration:none;font:600 15px Inter,sans-serif;padding:0 16px;display:inline-flex;align-items:center;min-height:40px;border-radius:8px 8px 0 0}
+nav.tabs .tablink:hover{color:var(--bandink)}
+nav.tabs button[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{padding:20px 0 60px}
+.empty{color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:22px;text-align:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+/* lijst */
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.act{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;display:block;width:100%;font:inherit;color:inherit;min-height:0}
+.act:hover{border-color:var(--muted)}
+.act .t{font-weight:600;display:flex;gap:8px;align-items:center}
+.act .m{font-size:14px;color:var(--muted)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.tag.ok{background:color-mix(in srgb,var(--lime) 55%,transparent);color:var(--limeink)}
+/* detail */
+.dhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.dhead h2{font-size:clamp(22px,3vw,30px)}
+.dhead .m{color:var(--muted);font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--soft);border-radius:10px;padding:10px 14px}
+.kpi span{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.kpi b{display:block;font:600 clamp(22px,3vw,28px)/1.15 Outfit,sans-serif;white-space:nowrap}
+.kpi small{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.panel h3{font-size:17px;margin-bottom:6px}
+.note{font-size:14px;color:var(--muted);margin:6px 0 0}
+/* kaart */
+.map{position:relative;height:clamp(300px,52vh,520px);overflow:hidden;border-radius:10px;background:var(--soft);touch-action:none;cursor:grab;user-select:none}
+.map.drag{cursor:grabbing}
+.map .pane{position:absolute;left:0;top:0;will-change:transform}
+.map .tiles img{position:absolute;width:256px;height:256px;max-width:none}
+@media(prefers-color-scheme:dark){.map .tiles img{filter:brightness(.7) contrast(1.15) saturate(.55)}}
+.map svg.ov{position:absolute;overflow:visible;pointer-events:none}
+.map svg.ov .pt{pointer-events:auto;cursor:pointer}
+.mapbtns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.mapbtns button{width:44px;padding:0;justify-content:center;font-size:20px;background:var(--card)}
+.attr{position:absolute;right:0;bottom:0;font-size:11px;background:color-mix(in srgb,var(--card) 85%,transparent);padding:1px 6px;border-radius:6px 0 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:8px;align-items:center}
+.legend i{display:inline-block;width:18px;height:5px;border-radius:3px;vertical-align:middle;margin-right:5px}
+/* profiel */
+.prof{position:relative;margin-top:12px;touch-action:pan-y}
+.prof svg{display:block;width:100%}
+.prof .lbl{font:12px Inter,sans-serif;fill:var(--muted)}
+.prof .ttl{font:600 12px Inter,sans-serif;fill:var(--ink)}
+#readout{font-size:14px;color:var(--muted);min-height:21px;margin-top:4px}
+#readout b{color:var(--ink)}
+/* momenten */
+.ev{border-top:1px solid var(--line);padding:12px 2px;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px}
+.ev:first-of-type{border-top:0}
+.ev.hl{background:var(--soft);border-radius:10px}
+.badge{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 13px Inter,sans-serif;color:var(--bg);cursor:pointer}
+.ev .w{font-weight:600}
+.ev .m{font-size:14px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:34px;padding:0 10px;font-size:14px;font-weight:500;border-radius:99px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ev input{margin-top:8px;width:100%;font:15px Inter,sans-serif;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+/* trend */
+.plan{display:grid;gap:10px}
+.tip{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tip .ic{width:28px;height:28px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;font:600 14px Outfit,sans-serif}
+.tip p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--muted);font-weight:500}
+.scroll{overflow-x:auto}
+/* kop van een activiteit (ontwerp 8 dec: "Je liet X liggen") */
+.logo{display:flex;align-items:center;gap:12px}
+.top.detail h1{font-size:24px}.top.detail .sub{display:none}
+.hero{display:none}
+.top.detail .hero{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:flex-end;margin-top:22px}
+.hero .l{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.hero .meta{margin:0;font-size:15px;color:#b8c7d3}
+.big{font:600 clamp(34px,5vw,56px)/1.05 Outfit,sans-serif;letter-spacing:-.03em;margin:0}
+.big em{font-style:normal;color:var(--lime)}
+.hero .why{margin:0;font-size:16px;color:#c9d6df;max-width:600px}
+.lossbar{display:flex;gap:3px;height:14px;border-radius:7px;overflow:hidden;max-width:620px;margin-top:4px}
+.lossbar i{display:block;min-width:4px}
+.losslg{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:#dfe8ee}
+.losslg span{display:flex;align-items:center;gap:8px}.losslg i{width:10px;height:10px;border-radius:3px}
+.stats{flex:1 1 440px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:#24323f;border-radius:12px;padding:12px 14px}
+.stat span{font-size:13px;color:#b8c7d3}.stat b{display:block;font:600 22px Outfit,sans-serif;white-space:nowrap}
+.top .btn{background:transparent;color:var(--bandink);border-color:#3a4a58}
+.top .tag{background:#24323f;color:#dfe8ee;padding:6px 10px}
+/* indeling: laptop kaart+verloop links, momenten rechts; telefoon kaart, momenten, verloop */
+.dgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-areas:"map mom" "prof mom";grid-template-rows:auto 1fr;gap:20px;align-items:start}
+.a-map{grid-area:map}.a-mom{grid-area:mom}.a-prof{grid-area:prof}
+@media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "mom" "prof";grid-template-rows:none}}
+.dgrid .panel{border-radius:16px;padding:16px 18px}
+.dgrid .panel.flush{padding:0;overflow:hidden}
+.flush .map{border-radius:0}
+.legend.pad{margin:0;padding:12px 16px;border-top:1px solid var(--line)}
+.profhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}
+.profhead #readout{margin:0}
+.ev{grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 4px}
+.ev.todo{border:2px solid var(--ink);border-radius:12px;padding:12px;margin:8px 0}
+.ev.todo+.ev{border-top:0}
+.ev button.badge{width:30px;height:30px;min-height:0;padding:0;border:0;justify-content:center}
+.evb{display:flex;flex-direction:column;gap:4px}
+.evh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.evh .loss{font-size:14px;color:var(--muted);white-space:nowrap}
+.chips button{min-height:44px;padding:0 14px;font-size:15px}
+.pill{align-self:flex-start;min-height:44px;border-radius:99px;background:var(--soft);border-color:transparent;font-size:14px;margin-top:4px}
+.pill span{color:var(--muted);font-weight:500}
+.bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
+.soft{background:var(--soft);border-radius:16px;padding:18px 20px}
+.soft h3{font-size:18px;margin-bottom:8px}
+.soft p{margin:6px 0 0;font-size:15px}
+.soft ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.45}
+.bars{display:flex;align-items:flex-end;gap:10px;height:110px;margin-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.bars i{display:block;width:100%;background:var(--same);border-radius:4px 4px 0 0}
+.bars .cur i{background:var(--ink)}
+.bars span{font-size:12px;color:var(--muted)}.bars .cur span{color:var(--ink);font-weight:600}
+.zbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 10px}.zbar i{display:block}
+.zlg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}.zlg span{display:flex;align-items:center;gap:6px}.zlg i{width:10px;height:10px;border-radius:3px}.zlg b{color:var(--ink);font-weight:600}
+.cmp{border-top:1px solid var(--line);padding-top:10px;margin-top:12px!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* route in 3D (ontwerp 9 dec): hoogte = hartslag, kleur = zone, snelheid of vermoeidheid */
+.r3d{margin-top:20px;border-radius:16px;padding:16px 18px}
+.r3dhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;align-items:flex-start}
+.r3dhead .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#r3dmode{max-width:100%;flex-wrap:wrap}#r3dmode button{padding:0 9px;font-size:13px;flex:1 1 auto}
+.iconbtn{width:44px;padding:0;justify-content:center}
+#r3d{touch-action:pan-y;cursor:grab;user-select:none;margin-top:6px}#r3d.drag{cursor:grabbing}
+#r3d svg{display:block;width:100%;height:auto}
+#r3d svg{font-family:Inter,sans-serif}#r3d .lbl{fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}#r3d .lbl.halo{fill:var(--ink);font-weight:600}
+#r3d .r3tiles{filter:saturate(.55) contrast(.95);opacity:.9}
+@media(prefers-color-scheme:dark){#r3d .r3tiles{filter:brightness(.62) contrast(1.15) saturate(.45);opacity:1}}
+.r3drow label.tilt{flex:0 1 180px}
+#r3dhgt{max-width:100%}#r3dhgt button{padding:0 9px;font-size:13px}#r3dhgt[hidden]{display:none}
+#r3d .lbl.km{font-size:.92em}
+.r3dact{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}.r3dact .note{flex:1 1 260px}
+#r3dPlay[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#r3dMap[aria-pressed=true],#r3dSolid[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.r3d .legend .osm{margin-left:auto;font-size:12px}
+.r3drow{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-top:6px}
+.r3drow label{flex:1 1 300px;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.r3drow input[type=range]{width:100%;min-height:32px;accent-color:var(--ink)}
+.ro{display:flex;flex-wrap:wrap;gap:8px}
+.ro span{background:var(--soft);border-radius:9px;padding:6px 12px;display:flex;flex-direction:column;min-width:84px}
+.ro small{font-size:12px;color:var(--muted)}.ro b{font:600 17px Outfit,sans-serif;white-space:nowrap}
+.r3d .legend i{width:14px;height:14px;border-radius:4px}
+.rect td:first-child,.rect th:first-child{text-align:left}
+.rect .vs,.bestl .vs{color:var(--muted);font-size:13px}
+.bestl{display:flex;flex-direction:column}
+.bestl .br{padding:8px 0;border-bottom:1px solid var(--line)}
+.bestl .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.bestl .h b{font:600 20px/1.2 Outfit,sans-serif}
+.rect button.lnk{min-height:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.kmt td i{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <div class="head">
+   <div class="logo"><svg width="40" height="40" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#24323f"/><path d="M7 27 L13 18 L18 21 L23 11 L30 9" fill="none" stroke="#d4f24a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="11" r="3.5" fill="#d4f24a"/></svg>
+    <div><h1>Loopanalyse</h1><p class="sub">Waar laat je tijd liggen bij hardlopen en fietsen?</p></div></div>
+   <div class="acts" id="topActs"></div>
+  </div>
+  <div class="hero" id="hero"></div>
+  <div id="status" role="status"></div>
+  <nav class="tabs" aria-label="Weergave">
+   <button data-view="list">Activiteiten</button>
+   <button data-view="trend">Trend en plan</button>
+   <a class="tablink" href="herstel.html">Vandaag: mag ik hard?</a>
+  </nav>
+ </div>
+</header>
+<main class="wrap" id="main"></main>
+<input type="file" id="fitIn" accept=".fit,.zip" class="sr" tabindex="-1" aria-hidden="true">
+
+<script>
+'use strict';
+/* ---------- opslag ---------- */
+const KEY='loop-v1', AUTH='loop-auth';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let db=load(KEY,{acts:{}}); if(!db.acts)db.acts={};
+let auth=load(AUTH,null);
+let actList=load('loop-list',[]);
+const mem={}; // id -> {act, res}
+const API='/api/garmin';
+const online=location.protocol.startsWith('http');
+
+/* ---------- hulpjes ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function fmtDur(s){s=Math.round(Math.max(0,s));if(s<60)return s+' s';const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`}
+function fmtPace(v){if(!v||v<=0)return '–';const s=Math.round(1000/v);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}
+const fmtKmh=v=>(v*3.6).toFixed(1).replace('.',',');
+const spd=(v,bike)=>bike?fmtKmh(v)+' km/u':fmtPace(v)+' /km';
+const km=m=>(m/1000).toFixed(m<10000?2:1).replace('.',',');
+const fdate=s=>new Date(s).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+const ftime=s=>new Date(s).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+function setStatus(t,err){const e=$('#status');e.textContent=t||'';e.classList.toggle('err',!!err)}
+function median(arr,w){const a=arr.map((v,i)=>[v,w?w[i]:1]).filter(x=>isFinite(x[0])).sort((p,q)=>p[0]-q[0]);const tot=a.reduce((s,x)=>s+x[1],0);let c=0;for(const x of a){c+=x[1];if(c>=tot/2)return x[0]}return NaN}
+function distM(a,b){const R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function bearing(a,b){const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return (Math.atan2(y,x)/r+360)%360}
+const WINDR=['N','NO','O','ZO','Z','ZW','W','NW'];const windName=d=>WINDR[Math.round(d/45)%8];
+
+/* ---------- oorzaken en labels ---------- */
+const CAUSE={
+ stilstand:{n:'Stilstand',l:'S',c:'--c-stil',b:'#9fb2c3'}, heuvel:{n:'Heuvel',l:'H',c:'--c-heuvel',b:'#d29a62'}, wind:{n:'Wind',l:'W',c:'--c-wind',b:'#4cc7bd'},
+ moe:{n:'Vermoeidheid',l:'M',c:'--c-moe',b:'#a690ff'}, pijn:{n:'Pijn',l:'P',c:'--c-pijn',b:'#ff6f9f'}, anders:{n:'Anders',l:'A',c:'--c-anders',b:'#e0b234'},
+ onverklaard:{n:'Onverklaard',l:'?',c:'--c-anders',b:'#c9a64a'}, knop:{n:'Jouw rondeknop',l:'K',c:'--c-knop',b:'#eef4f8'}};
+// b = kleur op de donkere band (altijd donker, ook in de lichte stand)
+const LABELS=['stoplicht','verkeer','heuvel','wind','moe','pijn','anders'];
+const LABEL2CAT={stoplicht:'stilstand',verkeer:'stilstand',heuvel:'heuvel',wind:'wind',moe:'moe',pijn:'pijn',anders:'anders'};
+const catOf=e=>e.label?LABEL2CAT[e.label]:e.cause;
+const cv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const RUN_T=['Run','TrailRun'], BIKE_T=['Ride','GravelRide','MountainBikeRide','EBikeRide','EMountainBikeRide'];
+const sportOf=t=>RUN_T.includes(t)?'run':BIKE_T.includes(t)?'bike':null;
+
+/* ---------- analyse ---------- */
+function gapFactor(g,bike){ // >1 = zwaarder dan vlak
+ g=clamp(g,-15,20);
+ if(bike)return g>=0?Math.min(3,1+0.12*g):Math.max(0.6,1+0.06*g);
+ return g>=0?1+0.033*g:Math.max(0.8,1+0.018*g);
+}
+function analyze(s,laps,sport,wind,known){
+ const bike=sport==='bike';
+ const T=s.time,D=s.distance,LL=s.latlng,A=s.altitude,HR=s.heartrate,G=s.grade_smooth,MV=s.moving,V=s.velocity_smooth;
+ const n=T.length, vStop=bike?1.4:0.7;
+ const grade=i=>{if(G&&isFinite(G[i]))return G[i];if(A){const j=Math.max(0,i-5),k=Math.min(n-1,i+5),dd=D[k]-D[j];return dd>5?(A[k]-A[j])/dd*100:0}return 0};
+ // 1. stilstand per meetpunt
+ const stopped=new Array(n).fill(false);
+ for(let i=1;i<n;i++){const dt=T[i]-T[i-1],dd=D[i]-D[i-1],v=V?V[i]:dd/Math.max(dt,1);
+  if((MV&&MV[i]===false)||v<vStop||(dt>3&&dd/dt<vStop))stopped[i]=true}
+ let stops=[];
+ for(let i=1;i<n;){if(!stopped[i]){i++;continue}let j=i;while(j+1<n&&stopped[j+1])j++;
+  const dur=T[j]-T[i-1];if(dur>=6&&i>1&&D[n-1]-D[j]>(bike?200:100))stops.push({type:'stop',i0:i-1,i1:j,dur});i=j+1} // stilstaan bij start of eind (horloge nog niet gestopt) telt niet
+ stops=stops.reduce((acc,e)=>{const p=acc[acc.length-1];if(p&&T[e.i0]-T[p.i1]<15&&distM(LL[p.i1],LL[e.i0])<25){p.i1=e.i1;p.dur+=e.dur}else acc.push(e);return acc},[]);
+ // 2. vakjes over afstand (zonder stilstand)
+ const B=bike?100:50,bins=[];let cur=null;
+ for(let i=1;i<n;i++){if(stopped[i])continue;const dt=T[i]-T[i-1],dd=D[i]-D[i-1];if(dd<=0||dt<=0||dt>30)continue;
+  const k=Math.floor(D[i]/B);if(!cur||cur.k!==k){cur={k,i0:i-1,i1:i,t:0,d:0,gd:0,gapT:0,hr:0,hrt:0,d0:D[i-1]};bins.push(cur)}
+  const g=grade(i);cur.i1=i;cur.t+=dt;cur.d+=dd;cur.gd+=g*dd;cur.gapT+=dt/gapFactor(g,bike);if(HR&&HR[i]){cur.hr+=HR[i]*dt;cur.hrt+=dt}}
+ const totalD=D[n-1];
+ for(const b of bins){b.v=b.d/b.t;b.g=b.gd/b.d;b.gap=b.d/b.gapT;b.hrv=b.hrt?b.hr/b.hrt:null;b.km=(b.d0+b.d/2)/1000;
+  b.head=bearing(LL[b.i0],LL[b.i1]);const m=Math.round((b.i0+b.i1)/2);b.ll=LL[m];b.alt=A?A[m]:null;
+  b.hw=wind?wind.speed*0.7*Math.cos((wind.dir-b.head)*Math.PI/180):0}
+ const W=bins.map(b=>b.d);
+ const vb=median(bins.map(b=>b.v),W), vg=median(bins.map(b=>b.gap),W);
+ const hrMed=HR?median(bins.filter(b=>b.hrv).map(b=>b.hrv)):null;
+ bins.forEach((b,k)=>{let d=0,t=0;for(let j=Math.max(0,k-1);j<=Math.min(bins.length-1,k+2);j++){d+=bins[j].d;t+=bins[j].t}b.sv=d/t});
+ // 3. trage stukken
+ const slowF=bike?0.85:0.9,minLen=bike?300:150,segs=[];
+ for(let k=0;k<bins.length;){if(bins[k].sv>=vb*slowF){k++;continue}let j=k;
+  while(j+1<bins.length&&(bins[j+1].sv<vb*slowF||(j+2<bins.length&&bins[j+2].sv<vb*slowF)))j++;
+  const bs=bins.slice(k,j+1),d=bs.reduce((a,b)=>a+b.d,0);if(d>=minLen)segs.push(bs);k=j+1}
+ const events=[];
+ for(const bs of segs){
+  const d=bs.reduce((a,b)=>a+b.d,0),t=bs.reduce((a,b)=>a+b.t,0),gapT=bs.reduce((a,b)=>a+b.gapT,0);
+  const g=bs.reduce((a,b)=>a+b.g*b.d,0)/d,gapR=(d/gapT)/vg,loss=t-d/vb;
+  if(loss<(bike?8:5))continue;
+  const hrt=bs.reduce((a,b)=>a+b.hrt,0),hr=hrt?bs.reduce((a,b)=>a+b.hr,0)/hrt:null;
+  const hw=bs.reduce((a,b)=>a+b.hw*b.d,0)/d,late=bs[0].d0>totalD*0.55;
+  let cause,why;
+  if(g>1.5&&gapR>=0.93){cause='heuvel';why=`Trager op ${g.toFixed(1).replace('.',',')}% helling`}
+  else if(g>1.5){cause='heuvel';why=`Trager op ${g.toFixed(1).replace('.',',')}% helling, en zwaarder dan de helling verklaart`}
+  else if(wind&&hw>(bike?10:15)){cause='wind';why=`Trager met ca. ${Math.round(hw)} km/u tegenwind`}
+  else if(hr&&hr<hrMed-8){cause='onverklaard';why=`Trager en je hartslag zakte (${Math.round(hr)}): ingehouden, druk of pijn?`}
+  else if(hr&&late){cause='moe';why=`Trager op vlak terrein, hartslag bleef hoog (${Math.round(hr)})`}
+  else if(!hr&&late){cause='moe';why='Trager op vlak terrein, laat in de '+(bike?'rit':'run')}
+  else{cause='onverklaard';why='Trager zonder duidelijke reden'}
+  events.push({type:'slow',cause,why,i0:bs[0].i0,i1:bs[bs.length-1].i1,d,loss,g,hr,hw})}
+ for(const e of stops){const ll=LL[e.i0];let why=`Stilstand ${fmtDur(e.dur)}`,sug=null;
+  const k=(known||[]).find(x=>distM(x.ll,ll)<40);if(k){sug=k.label;why+=` · hier stond je eerder ook stil (${k.label})`}
+  events.push({type:'stop',cause:'stilstand',why,i0:e.i0,i1:e.i1,d:0,loss:e.dur,dur:e.dur,sug})}
+ // 4. rondeknop (handmatige ronden; automatische km-ronden worden overgeslagen)
+ if(laps&&laps.length>1){const hasM='manual' in laps[0],ls=hasM?laps.slice(0,-1).filter(l=>l.manual):laps.slice(0,-1);
+  const auto=!hasM&&ls.filter(l=>[1000,1609.34,5000].some(r=>Math.abs(l.distance-r)<r*0.02)).length>=ls.length*0.6;
+  if(!auto)for(const l of ls){const i=Math.min(l.end_index,n-1);
+   const near=events.find(e=>D[i]>=D[e.i0]-150&&D[i]<=D[e.i1]+150);
+   if(near)near.marked=true;else events.push({type:'marker',cause:'knop',why:'Je drukte hier op de rondeknop',i0:i,i1:i,d:0,loss:0,marked:true})}}
+ events.sort((a,b)=>a.i0-b.i0);
+ events.forEach((e,i)=>{e.no=i+1;e.key=e.type+'-'+e.i0;e.km=D[e.i0]/1000;e.ll=LL[Math.round((e.i0+e.i1)/2)];if(e.marked&&e.type!=='marker')e.why+=' · je drukte hier op de rondeknop'});
+ // 5. totaalbeeld
+ let drift=null;
+ if(HR&&bins.length>10){const tt=bins.reduce((a,b)=>a+b.t,0);let c=0;const h=[[0,0,0],[0,0,0]];
+  for(const b of bins){if(!b.hrt){c+=b.t;continue}const x=c<tt/2?0:1;h[x][0]+=b.d;h[x][1]+=b.gapT;h[x][2]+=b.hr;c+=b.t;h[x].t=(h[x].t||0)+b.hrt}
+  if(h[0].t>600&&h[1].t>600){const e1=(h[0][0]/h[0][1])/(h[0][2]/h[0].t),e2=(h[1][0]/h[1][1])/(h[1][2]/h[1].t);drift=(e1-e2)/e1*100}}
+ const first=bins.filter(b=>b.d0<totalD*0.2);const startFast=first.length?((first.reduce((a,b)=>a+b.d,0)/first.reduce((a,b)=>a+b.gapT,0))/vg-1)*100:null;
+ const moving=bins.reduce((a,b)=>a+b.t,0);
+ return {bins,events,vb,vg,hrMed,drift,startFast,moving,totalD,elapsed:T[n-1]-T[0],hasHR:!!HR,hasAlt:!!A,wind};
+}
+
+/* ---------- Garmin (via eigen Netlify-functie) ---------- */
+async function gapi(q,raw){
+ if(!auth?.code)throw new Error('Nog niet gekoppeld met Garmin.');
+ const r=await fetch(API+q,{headers:{'x-loop-code':encodeURIComponent(auth.code)}});
+ if(r.status===401){auth=null;localStorage.removeItem(AUTH);render();throw new Error('Toegangscode klopt niet. Druk op "Koppel Garmin".')}
+ if(r.status===429)throw new Error('Even te veel verzoeken bij Garmin. Probeer het over een kwartier opnieuw.');
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||('Garmin-fout '+r.status))}
+ return raw?r.arrayBuffer():r.json()}
+async function connect(){
+ if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Open intussen een FIT-bestand of het voorbeeld.',true);return}
+ if(location.hostname.endsWith('github.io')){setStatus('Garmin werkt alleen in de versie op Netlify. Open een FIT-bestand of het voorbeeld.',true);return}
+ const code=(prompt('Toegangscode (de LOOP_CODE die je in Netlify hebt gezet):')||'').trim();if(!code)return;
+ auth={code:code.trim()};
+ try{await gapi('?a=check');save(AUTH,auth);setStatus('Gekoppeld met Garmin.');await loadZones();await fetchList()}
+ catch(e){auth=null;setStatus(e.message,true)}}
+function disconnect(){
+ if(!confirm('Garmin ontkoppelen op dit apparaat? Je labels en analyses blijven bewaard.'))return;
+ auth=null;localStorage.removeItem(AUTH);actList=[];save('loop-list',[]);setStatus('Ontkoppeld.');render()}
+const gSport=k=>{k=k||'';if(/treadmill|indoor|virtual/.test(k))return null;return /running/.test(k)?'run':/cycl|biking|bike/.test(k)?'bike':null};
+const gDate=s=>s?s.replace(' ','T')+'Z':null;
+async function fetchList(){
+ try{setStatus('Activiteiten ophalen bij Garmin…');
+  const list=await gapi('?a=list&limit=60');
+  actList=(Array.isArray(list)?list:list.results||[]).map(a=>({id:String(a.activityId),name:a.activityName||'Activiteit',sport:gSport(a.activityType?.typeKey),date:gDate(a.startTimeGMT),local:(a.startTimeLocal||'').replace(' ','T'),dist:a.distance||0,moving:a.movingDuration||a.duration||0,elapsed:a.elapsedDuration||a.duration||0,ll:a.startLatitude!=null?[a.startLatitude,a.startLongitude]:null}))
+   .filter(a=>a.sport&&a.ll);
+  save('loop-list',actList);setStatus(actList.length?`${actList.length} runs en ritten gevonden.`:'Geen runs of ritten met gps gevonden.');
+  view='list';render()}catch(e){setStatus(e.message,true)}}
+async function loadZones(){try{const z=await gapi('?a=zones');const d=(Array.isArray(z)?z:[]).find(x=>x.sport==='DEFAULT')||z[0];
+ if(d&&d.zone1Floor){db.zones=[d.zone1Floor,d.zone2Floor,d.zone3Floor,d.zone4Floor,d.zone5Floor];db.hrMax=d.maxHeartRateUsed||null;save(KEY,db)}}catch{}}
+
+/* ---------- FIT-bestand lezen (zip van Garmin of losse .fit) ---------- */
+async function unzipFirst(buf){
+ const v=new DataView(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('Geen geldig zip-bestand.');
+ let p=v.getUint32(e+16,true);const cnt=v.getUint16(e+10,true);
+ for(let k=0;k<cnt;k++){const method=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true);
+  const name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));p+=46+nl+xl+cl;if(!/\.fit$/i.test(name))continue;
+  const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true),data=new Uint8Array(buf,start,cs);
+  if(method===0)return data.slice().buffer;
+  if(method===8)return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+  throw new Error('Onbekende zip-compressie.')}
+ throw new Error('Geen FIT-bestand in de zip.')}
+function parseFit(buf){
+ const v=new DataView(buf),hs=v.getUint8(0),end=Math.min(buf.byteLength,hs+v.getUint32(4,true));
+ if(String.fromCharCode(v.getUint8(8),v.getUint8(9),v.getUint8(10),v.getUint8(11))!=='.FIT')throw new Error('Dit is geen FIT-bestand.');
+ const defs={},rec=[],laps=[];let sess=null,lastTs=0,p=hs;
+ const rd=(o,size,bt,le)=>{const b=bt&31;
+  if(size===1){const x=v.getUint8(o);return b===1?(x===0x7f?null:(x<<24>>24)):(x===0xff||(b===10&&x===0)?null:x)}
+  if(size===2){const x=b===3?v.getInt16(o,le):v.getUint16(o,le);return (b===3?x===0x7fff:(x===0xffff||(b===11&&x===0)))?null:x}
+  if(size===4){if(b===8){const f=v.getFloat32(o,le);return isFinite(f)?f:null}const x=b===5?v.getInt32(o,le):v.getUint32(o,le);return (b===5?x===0x7fffffff:(x===0xffffffff||(b===12&&x===0)))?null:x}
+  return null};
+ while(p<end){const h=v.getUint8(p++);
+  if(h&0x40){const le=v.getUint8(p+1)===0,g=v.getUint16(p+2,le),nf=v.getUint8(p+4);p+=5;const f=[];
+   for(let i=0;i<nf;i++){f.push([v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2)]);p+=3}
+   let dev=0;if(h&0x20){const nd=v.getUint8(p++);for(let i=0;i<nd;i++){dev+=v.getUint8(p+1);p+=3}}
+   defs[h&15]={g,le,f,dev};continue}
+  const comp=h&0x80,d=defs[comp?(h>>5)&3:h&15];if(!d)throw new Error('FIT-bestand is beschadigd.');
+  const m={};for(const [num,size,bt] of d.f){m[num]=rd(p,size,bt,d.le);p+=size}p+=d.dev;
+  if(comp){const off=h&31;let t=(lastTs&~31)+off;if(off<(lastTs&31))t+=32;m[253]=t}
+  if(m[253]!=null)lastTs=m[253];
+  if(d.g===20&&m[253]!=null)rec.push(m);else if(d.g===19)laps.push(m);else if(d.g===18&&!sess)sess=m}
+ const F=631065600,SC=180/2**31;
+ const pts=rec.filter(r=>r[0]!=null&&r[1]!=null).sort((a,b)=>a[253]-b[253]);
+ if(pts.length<20)throw new Error('Deze activiteit heeft geen gps-route.');
+ const t0=pts[0][253],s={time:[],distance:[],latlng:[],altitude:[],heartrate:[],velocity_smooth:[]};let dsum=0,hasHR=false,hasAlt=false,hasV=false;
+ pts.forEach((r,i)=>{const ll=[r[0]*SC,r[1]*SC];if(i)dsum+=distM(s.latlng[i-1],ll);
+  s.time.push(r[253]-t0);s.latlng.push(ll);s.distance.push(r[5]!=null?r[5]/100:dsum);
+  const alt=r[78]!=null?r[78]/5-500:r[2]!=null?r[2]/5-500:null;s.altitude.push(alt);if(alt!=null)hasAlt=true;
+  s.heartrate.push(r[3]??null);if(r[3])hasHR=true;
+  const sp=r[73]!=null?r[73]/1000:r[6]!=null?r[6]/1000:null;s.velocity_smooth.push(sp);if(sp!=null)hasV=true});
+ for(let i=1;i<s.distance.length;i++)if(s.distance[i]<s.distance[i-1])s.distance[i]=s.distance[i-1]; // nooit terug
+ const fill=a=>{let last=a.find(x=>x!=null)??0;return a.map(x=>x==null?last:(last=x))};
+ if(hasAlt)s.altitude=fill(s.altitude);else delete s.altitude;
+ if(hasHR)s.heartrate=fill(s.heartrate);else delete s.heartrate;
+ if(hasV)s.velocity_smooth=fill(s.velocity_smooth);else delete s.velocity_smooth;
+ const idx=ts=>{let k=0;while(k+1<pts.length&&pts[k+1][253]<=ts)k++;return k};
+ const lp=laps.filter(l=>l[253]!=null).sort((a,b)=>a[253]-b[253]).map(l=>({distance:(l[9]??0)/100,end_index:idx(l[253]),manual:l[24]===0}));
+ const sp=sess?.[5],sport=sp===1?'run':sp===2?'bike':null;
+ return {streams:s,laps:lp,sport,date:new Date((t0+F)*1000).toISOString(),ll:s.latlng[0]}}
+async function readActivity(buf){const u=new Uint8Array(buf,0,4);
+ return parseFit(u[0]===0x50&&u[1]===0x4b?await unzipFirst(buf):buf)}
+async function openFile(file){
+ try{setStatus('Bestand lezen…');const f=await readActivity(await file.arrayBuffer());
+  const sport=f.sport||(confirm('Is dit een fietsrit? (OK = fietsen, Annuleren = hardlopen)')?'bike':'run');
+  const id='fit-'+Date.parse(f.date)/1000;const d=new Date(f.date);
+  const act={id,name:file.name.replace(/\.(fit|zip)$/i,'').replace(/^\d+_ACTIVITY$/,''),sport,date:f.date,local:new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19),dist:f.streams.distance.at(-1),moving:0,elapsed:f.streams.time.at(-1),ll:f.ll,file:true};
+  if(/^\d*$/.test(act.name))act.name=sport==='bike'?'Rit':'Run';
+  await showAct(id,act,f.streams,f.laps)}catch(e){setStatus(e.message,true)}}
+async function getWind(act,mid){
+ try{const day=new Date(new Date(act.date).getTime()+mid*1000);const d=day.toISOString().slice(0,10);
+  const old=(Date.now()-day)/864e5>80;
+  const base=old?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
+  const r=await fetch(`${base}?latitude=${act.ll[0].toFixed(1)}&longitude=${act.ll[1].toFixed(1)}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=GMT&start_date=${d}&end_date=${d}`);
+  if(!r.ok)return null;const j=await r.json();const h=day.getUTCHours();
+  const s=j.hourly.wind_speed_10m[h],dir=j.hourly.wind_direction_10m[h];return isFinite(s)&&isFinite(dir)?{speed:s,dir}:null}catch{return null}}
+
+/* ---------- openen en bewaren ---------- */
+function knownStops(exceptId){const out=[];for(const a of Object.values(db.acts)){if(a.id===exceptId)continue;for(const e of a.events||[])if(e.label&&LABEL2CAT[e.label]==='stilstand'&&e.ll)out.push({ll:e.ll,label:e.label})}return out}
+async function openAct(id){
+ if(mem[id]){view='detail';current=id;storeSummary(id);render();window.scrollTo({top:0});return}
+ const act=id.startsWith('demo')?DEMO_ACTS[id]:actList.find(a=>a.id===id)||db.acts[id]||bestDb[id];
+ if(!act){setStatus('Deze activiteit staat niet meer in de lijst. Haal de lijst opnieuw op.',true);return}
+ if(id.startsWith('fit-')){setStatus('Open het FIT-bestand opnieuw om deze activiteit te bekijken (knop "FIT-bestand").');$('#fitIn').click();return}
+ try{let streams,laps,wind;
+  if(id.startsWith('demo')){({streams,laps,wind}=makeDemo(act.sport))}
+  else{setStatus('Activiteit ophalen bij Garmin…');const f=await readActivity(await gapi('?a=file&id='+encodeURIComponent(id),true));
+   streams=f.streams;laps=f.laps;if(!act.ll)act.ll=f.ll}
+  await showAct(id,act,streams,laps,wind)}catch(e){setStatus(e.message,true);view='list';render()}}
+async function showAct(id,act,streams,laps,wind){
+ if(wind===undefined){setStatus('Wind opzoeken bij Open-Meteo…');wind=await getWind(act,streams.time[Math.floor(streams.time.length/2)])}
+ const res=analyze(streams,laps,act.sport,wind,knownStops(id));
+ mem[id]={act,res,streams};setStatus('');view='detail';current=id;
+ storeSummary(id);const nw=noteBest(id,act,streams);render();window.scrollTo({top:0});
+ if(nw.length)setStatus('Nieuw record: '+nw.join(', ')+'!')}
+function storeSummary(id){
+ const {act,res}=mem[id];const old=db.acts[id]||{};const lab=old.labels||{};
+ if(!id.startsWith('demo'))for(const k of Object.keys(db.acts))if(k.startsWith('demo'))delete db.acts[k];
+ for(const e of res.events){const l=lab[e.key];e.label=l?.label||null;e.note=l?.note||''}
+ db.acts[id]={id,name:act.name,sport:act.sport,date:act.date,local:act.local,dist:res.totalD,moving:res.moving,elapsed:res.elapsed,
+  drift:res.drift,startFast:res.startFast,wind:res.wind,hasHR:res.hasHR,hr:res.hrMed?Math.round(res.hrMed):null,v:res.vb,labels:lab,
+  events:res.events.map(e=>({key:e.key,no:e.no,type:e.type,cause:e.cause,label:e.label,note:e.note,km:e.km,ll:e.ll&&[+e.ll[0].toFixed(5),+e.ll[1].toFixed(5)],loss:Math.round(e.loss),dur:e.dur||0}))};
+ save(KEY,db)}
+/* ---------- beste tijden ---------- */
+// snelste stuk van een vaste afstand binnen een run, in klokduur (stilstaan telt mee, zoals bij een wedstrijd)
+const BEST={run:[[1000,'1 km'],[5000,'5 km'],[10000,'10 km'],[21097.5,'Halve marathon'],[42195,'Marathon']],
+ bike:[[10000,'10 km'],[20000,'20 km'],[40000,'40 km'],[100000,'100 km']]};
+const VMAX={run:6.5,bike:20}; // m/s gemiddeld over de afstand; sneller = gps-fout, telt niet
+const VSTEP={run:12,bike:35}; // m/s tussen twee meetpunten; sneller = gps-sprong
+let bestDb=load('loop-best',{});
+function bestEfforts(s,sport){const T=s.time,n=T.length,out={};if(!BEST[sport])return out;
+ // afstand zonder gps-sprongen: een te snelle stap telt alleen mee met de snelheid van de stap ervoor
+ const D=[s.distance[0]];let vPrev=0;
+ for(let k=1;k<n;k++){const dt=T[k]-T[k-1],dd=s.distance[k]-s.distance[k-1];let use=dd;
+  if(dd>0&&(dt<=0||dd/dt>VSTEP[sport]))use=dt>0?Math.min(dd,vPrev*dt):0;else if(dt>0)vPrev=dd/dt;
+  D.push(D[k-1]+use)}
+ for(const [L] of BEST[sport]){if(!(D[n-1]-D[0]>=L))continue;let i=0,best=null;
+  for(let j=1;j<n;j++){const goal=D[j]-L;if(goal<D[0])continue;while(i+1<j&&D[i+1]<=goal)i++;
+   const dd=D[i+1]-D[i],f=dd>0?clamp((goal-D[i])/dd,0,1):0,t=T[j]-(T[i]+f*(T[i+1]-T[i]));
+   if(t>0&&L/t<=VMAX[sport]&&(!best||t<best.t))best={t,km:goal/1000}}
+  if(best)out[L]={t:Math.round(best.t),km:+best.km.toFixed(2)}}
+ return out}
+function bestList(sport,L){return Object.values(bestDb).filter(a=>a.sport===sport&&a.best?.[L]).map(a=>({a,t:a.best[L].t,km:a.best[L].km})).sort((p,q)=>p.t-q.t||new Date(p.a.date)-new Date(q.a.date))}
+const sameAct=(x,act)=>x.sport===act.sport&&Math.abs(new Date(x.date)-new Date(act.date))<18e4;
+const counted=a=>!!bestDb[a.id]||Object.values(bestDb).some(x=>sameAct(x,a)); // al geteld, ook als FIT-bestand
+function noteBest(id,act,streams){ // bewaart de beste tijden van deze run; geeft nieuwe records terug
+ if(id.startsWith('demo')||!BEST[act.sport])return [];
+ // dezelfde activiteit kan als FIT-bestand (fit-…) en via Garmin (nummer) binnenkomen: start binnen 3 minuten = dezelfde
+ const dup=Object.values(bestDb).find(x=>x.id!==id&&sameAct(x,act));
+ const key=dup&&id.startsWith('fit-')&&!dup.id.startsWith('fit-')?dup.id:id; // Garmin-nummer houden: dat opent zonder bestand
+ const b=bestEfforts(streams,act.sport),nw=[],known=!!(bestDb[id]||dup); // al eerder bewaard = geen nieuws
+ if(dup)delete bestDb[dup.id];
+ for(const [L,name] of BEST[act.sport]){if(!b[L]||known)continue;const others=bestList(act.sport,L).filter(x=>x.a.id!==id);
+  if(others.length&&b[L].t<others[0].t)nw.push(`${name} in ${fmtDur(b[L].t)}`)}
+ const keep=key===id?act:dup;
+ bestDb[key]={id:key,name:keep.name,sport:act.sport,date:keep.date,local:keep.local,dist:streams.distance.at(-1),best:b};save('loop-best',bestDb);
+ return nw}
+const paceOf=(L,t,bike)=>spd(L/t,bike);
+function bestCard(act,streams){const sport=act.sport,bike=sport==='bike';if(!BEST[sport])return '';
+ const m=mem[current];const b=m.best||(m.best=bestEfforts(streams,sport));
+ const rows=BEST[sport].filter(([L])=>b[L]);if(!rows.length)return '';
+ const demo=current.startsWith('demo');
+ return `<section class="soft"><h3>Beste tijden</h3><div class="bestl">
+ ${rows.map(([L,name])=>{const e=b[L],others=bestList(sport,L).filter(x=>x.a.id!==current&&!sameAct(x.a,act)),faster=others.filter(x=>x.t<e.t||(x.t===e.t&&new Date(x.a.date)<new Date(act.date))).length,rec=others[0];
+  const vs=!others.length?'eerste keer gemeten':!faster?'<span class="tag ok">Record</span>':e.t===rec.t?`gelijk aan je record van ${fdate(rec.a.local||rec.a.date)}`:`+${fmtDur(e.t-rec.t)} op je record van ${fdate(rec.a.local||rec.a.date)}`;
+  return `<div class="br"><div class="h"><span>${name}</span><b>${fmtDur(e.t)}</b></div><div class="vs">${paceOf(L,e.t,bike)} · ${e.km<0.05?'vanaf de start':'vanaf km '+km(e.km*1000)}</div><div class="vs">${vs}</div></div>`}).join('')}
+ </div><p class="note">Het snelste stuk van elke afstand in deze ${bike?'rit':'run'}, in klokduur: stilstaan telt mee, zoals bij een wedstrijd.${demo?' Vergeleken met je echte '+(bike?'ritten':'runs')+'.':''}</p></section>`}
+let countSport=null,countStop=false; // welke sport nu geteld wordt; stop gevraagd
+function recordsPanel(sport){const bike=sport==='bike',woorden=bike?'ritten':'runs';
+ const n=Object.values(bestDb).filter(a=>a.sport===sport&&Object.keys(a.best||{}).length).length;
+ const missing=auth&&online?actList.filter(a=>a.sport===sport&&!counted(a)).length:0;
+ const btn=countSport===sport?(countStop?'<button id="bCount" disabled>Stoppen…</button>':'<button id="bCount">Stop met tellen</button>')
+  :countSport?`<button disabled>Bezig met ${countSport==='bike'?'ritten':'runs'} tellen…</button>`
+  :missing?`<button id="bCount">Tel ook de andere ${missing} ${woorden}</button>`:'';
+ const rows=BEST[sport].map(([L,name])=>[L,name,bestList(sport,L)]).filter(r=>r[2].length);
+ const demoNote=db.acts[bike?'demo-bike':'demo-run']?' Het voorbeeld telt niet mee voor records.':'';
+ if(!rows.length)return `<div class="panel" style="margin-bottom:16px"><h3>Beste tijden</h3><p class="note">Nog geen beste tijden. Open een ${bike?'rit':'run'} van minstens ${bike?'10':'1'} km in <b>Activiteiten</b>${missing?', of tel ze in één keer':''}.${demoNote}</p>${btn?`<div class="acts" style="margin-top:10px">${btn}</div>`:''}</div>`;
+ return `<div class="panel" style="margin-bottom:16px"><h3>Beste tijden</h3><div class="scroll"><table class="rect"><thead><tr><th>afstand</th><th>record</th><th>${bike?'snelheid':'tempo'}</th><th style="text-align:left">wanneer</th><th>2e beste</th></tr></thead><tbody>
+ ${rows.map(([L,name,l])=>{const r=l[0],s=l[1];return `<tr><td>${name}</td><td><b>${fmtDur(r.t)}</b></td><td>${paceOf(L,r.t,bike)}</td><td style="text-align:left"><button class="lnk" data-open="${esc(r.a.id)}">${fdate(r.a.local||r.a.date)}</button> <span class="vs">${esc(r.a.name)}</span></td><td>${s?`${fmtDur(s.t)} <span class="vs">${fdate(s.a.local||s.a.date)}</span>`:'–'}</td></tr>`}).join('')}
+ </tbody></table></div><p class="note">Uit ${n} ${n===1?(bike?'rit':'run'):woorden}. Het snelste stuk van die afstand binnen een ${bike?'rit':'run'}, in klokduur: stilstaan telt mee.</p>${btn?`<div class="acts" style="margin-top:10px">${btn}</div>`:''}</div>`}
+function bindRecords(sport){
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openAct(b.dataset.open));
+ const c=$('#bCount');if(c)c.onclick=()=>{if(countSport===sport){countStop=true;renderTrend()}else if(!countSport)countAll(sport)}}
+async function countAll(sport){
+ if(countSport)return; // er loopt al een telling
+ const todo=actList.filter(a=>a.sport===sport&&!counted(a));countSport=sport;countStop=false;renderTrend();let k=0,bad=0;
+ try{for(const a of todo){if(countStop)break;k++;if(counted(a))continue; // intussen zelf geopend
+   setStatus(`Beste tijden tellen: ${k} van ${todo.length}…`);
+   const buf=await gapi('?a=file&id='+encodeURIComponent(a.id),true); // fout bij Garmin (code, te veel verzoeken): stoppen
+   try{noteBest(a.id,a,(await readActivity(buf)).streams)}
+   catch{bad++;bestDb[a.id]={id:a.id,name:a.name,sport:a.sport,date:a.date,local:a.local,dist:a.dist,best:{},bad:true};save('loop-best',bestDb)} // onleesbaar: overslaan, niet steeds opnieuw
+   await new Promise(r=>setTimeout(r,700))} // rustig aan bij Garmin
+  setStatus((countStop?`Gestopt na ${k}.`:`Klaar: ${k} ${sport==='bike'?'ritten':'runs'} geteld.`)+(bad?` ${bad} kon${bad===1?'':'den'} niet gelezen worden (bijv. zonder gps).`:''))}
+ catch(e){setStatus(`Gestopt na ${k-1}: ${e.message}`,true)}
+ countSport=null;countStop=false;if(view==='trend')renderTrend()}
+function setLabel(id,key,label,note){
+ const a=db.acts[id];if(!a)return;const l=a.labels[key]||{};
+ if(label!==undefined)l.label=l.label===label?null:label;if(note!==undefined)l.note=note;a.labels[key]=l;
+ const e=mem[id]?.res.events.find(x=>x.key===key);if(e){e.label=l.label||null;e.note=l.note||''}
+ const se=a.events.find(x=>x.key===key);if(se){se.label=l.label||null;se.note=l.note||''}
+ save(KEY,db)}
+
+/* ---------- kaart (OpenStreetMap-tegels, zonder bibliotheek) ---------- */
+class TileMap{
+ constructor(el,onPick){this.el=el;this.onPick=onPick;el.className='map';
+  el.innerHTML='<div class="pane"><div class="tiles"></div><svg class="ov"></svg></div><div class="mapbtns"><button type="button" aria-label="Inzoomen" data-z="1">+</button><button type="button" aria-label="Uitzoomen" data-z="-1">−</button><button type="button" aria-label="Hele route" data-z="0">⤢</button></div><div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bijdragers</div>';
+  this.pane=el.querySelector('.pane');this.tl=el.querySelector('.tiles');this.svg=el.querySelector('svg');this.loaded=new Map();this.lines=[];this.points=[];this.cursor=null;
+  el.querySelectorAll('.mapbtns button').forEach(b=>b.onclick=e=>{e.stopPropagation();const z=+b.dataset.z;z?this.zoomBy(z):this.fit()});
+  this.ptr=new Map();
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button,a,.pt'))return;el.setPointerCapture(e.pointerId);this.ptr.set(e.pointerId,[e.clientX,e.clientY]);el.classList.add('drag');this.pinch=null});
+  el.addEventListener('pointermove',e=>{if(!this.ptr.has(e.pointerId))return;const p=this.ptr.get(e.pointerId);
+   if(this.ptr.size===2){this.ptr.set(e.pointerId,[e.clientX,e.clientY]);const [a,b]=[...this.ptr.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    if(!this.pinch)this.pinch=d;else if(d/this.pinch>1.45){this.zoomBy(1);this.pinch=d}else if(d/this.pinch<0.69){this.zoomBy(-1);this.pinch=d}return}
+   this.cx-=e.clientX-p[0];this.cy-=e.clientY-p[1];this.ptr.set(e.pointerId,[e.clientX,e.clientY]);this.place()});
+  const up=e=>{this.ptr.delete(e.pointerId);if(!this.ptr.size)el.classList.remove('drag')};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  el.addEventListener('wheel',e=>{e.preventDefault();this.zoomBy(e.deltaY<0?1:-1)},{passive:false});
+  el.addEventListener('dblclick',e=>{if(!e.target.closest('button'))this.zoomBy(1)});
+  new ResizeObserver(()=>{if(this.z)this.place()}).observe(el)}
+ static w(ll,z){const s=256*2**z,sin=Math.sin(ll[0]*Math.PI/180);return[(ll[1]+180)/360*s,(0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI))*s]}
+ static ll(x,y,z){const s=256*2**z,lng=x/s*360-180,n=Math.PI-2*Math.PI*y/s;return[180/Math.PI*Math.atan(Math.sinh(n)),lng]}
+ set(lines,points){this.lines=lines;this.points=points;this.fit()}
+ all(){const a=[];for(const l of this.lines)a.push(...l.pts);for(const p of this.points)a.push(p.ll);return a}
+ fit(){const pts=this.all();if(!pts.length)return;const W=this.el.clientWidth||600,H=this.el.clientHeight||400;let z=18;
+  for(;z>3;z--){let x0=1e18,x1=-1e18,y0=1e18,y1=-1e18;for(const p of pts){const [x,y]=TileMap.w(p,z);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+   if(x1-x0<=W-110&&y1-y0<=H-70){this.z=z;this.cx=(x0+x1)/2;this.cy=(y0+y1)/2;break}}
+  if(z===3){this.z=3;[this.cx,this.cy]=TileMap.w(pts[0],3)}this.draw()}
+ zoomBy(d){const nz=clamp(this.z+d,3,18);if(nz===this.z)return;const ll=TileMap.ll(this.cx,this.cy,this.z);this.z=nz;[this.cx,this.cy]=TileMap.w(ll,nz);this.draw()}
+ panTo(ll){[this.cx,this.cy]=TileMap.w(ll,this.z);this.place()}
+ draw(){ // alles opnieuw voor dit zoomniveau
+  this.ox=Math.floor(this.cx);this.oy=Math.floor(this.cy);this.tl.innerHTML='';this.loaded.clear();
+  const P=ll=>{const [x,y]=TileMap.w(ll,this.z);return[(x-this.ox).toFixed(1),(y-this.oy).toFixed(1)]};
+  let h='';for(const l of this.lines){if(l.pts.length<2)continue;h+=`<polyline points="${l.pts.map(p=>P(p).join(',')).join(' ')}" fill="none" stroke="${l.color}" stroke-width="${l.w||5}" stroke-linecap="round" stroke-linejoin="round"/>`}
+  for(const p of this.points){const [x,y]=P(p.ll);const r=p.r||12;
+   h+=`<g class="pt" data-key="${esc(p.key)}" tabindex="0" role="button" aria-label="${esc(p.title||p.text)}"><circle cx="${x}" cy="${y}" r="${r+2}" fill="${cv('--bg')||'#fff'}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${p.color}" ${p.ring?`stroke="${p.ring}" stroke-width="3"`:''}/><text x="${x}" y="${+y+4.5}" text-anchor="middle" font-size="12.5" font-weight="600" font-family="Inter,sans-serif" fill="${p.ink||cv('--bg')}">${esc(p.text)}</text>${p.title?`<title>${esc(p.title)}</title>`:''}</g>`}
+  h+='<g id="cur"></g>';this.svg.innerHTML=h;this.svg.style.left='0';this.svg.style.top='0';this.svg.setAttribute('width','1');this.svg.setAttribute('height','1');
+  this.svg.querySelectorAll('.pt').forEach(g=>{const f=()=>this.onPick&&this.onPick(g.dataset.key);g.addEventListener('click',f);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}})});
+  if(this.cursor)this.setCursor(this.cursor);this.place()}
+ place(){const W=this.el.clientWidth,H=this.el.clientHeight;const tx=W/2-(this.cx-this.ox),ty=H/2-(this.cy-this.oy);
+  this.pane.style.transform=`translate(${tx}px,${ty}px)`;
+  const n=2**this.z,x0=Math.floor((this.cx-W/2)/256)-1,x1=Math.floor((this.cx+W/2)/256)+1,y0=Math.floor((this.cy-H/2)/256)-1,y1=Math.floor((this.cy+H/2)/256)+1;
+  for(let x=x0;x<=x1;x++)for(let y=Math.max(0,y0);y<=Math.min(n-1,y1);y++){const k=x+'/'+y;if(this.loaded.has(k))continue;
+   const img=new Image();img.alt='';img.draggable=false;img.src=`https://tile.openstreetmap.org/${this.z}/${((x%n)+n)%n}/${y}.png`;
+   img.style.left=(x*256-this.ox)+'px';img.style.top=(y*256-this.oy)+'px';this.tl.appendChild(img);this.loaded.set(k,img)}}
+ setCursor(ll){this.cursor=ll;const g=this.svg.querySelector('#cur');if(!g)return;if(!ll){g.innerHTML='';return}
+  const [x,y]=TileMap.w(ll,this.z);g.innerHTML=`<circle cx="${x-this.ox}" cy="${y-this.oy}" r="8" fill="${cv('--lime')}" stroke="${cv('--band')}" stroke-width="3"/>`}
+}
+
+/* ---------- weergave ---------- */
+let view=load('loop-view','list'),current=null,trendSport='run',map=null;
+if(view==='detail')view='list';
+function render(){
+ save('loop-view',view==='detail'?'list':view);
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',(b.dataset.view===view||(view==='detail'&&b.dataset.view==='list'))?'page':'false'));
+ $('#topActs').innerHTML=(auth?`<button class="primary" id="bFetch">Ophalen</button><button id="bOff">Ontkoppel</button>`:`<button class="primary" id="bConn">Koppel Garmin</button>`)+`<button id="bFile">FIT-bestand</button><button id="bDemo">Voorbeeld</button>`;
+ $('#bFetch')&&($('#bFetch').onclick=fetchList);$('#bOff')&&($('#bOff').onclick=disconnect);$('#bConn')&&($('#bConn').onclick=connect);
+ $('#bFile').onclick=()=>$('#fitIn').click();
+ $('#bDemo').onclick=()=>openAct(trendSport==='bike'?'demo-bike':'demo-run');
+ const det=view==='detail'&&current&&mem[current];
+ $('.top').classList.toggle('detail',!!det);if(!det)$('#hero').innerHTML='';
+ if(det)renderDetail();else if(view==='trend')renderTrend();else renderList();
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+
+function renderList(){
+ const items=[...actList];
+ for(const a of Object.values(db.acts))if(!a.id.startsWith('demo')&&!items.find(x=>x.id===a.id))items.push(a);
+ items.sort((a,b)=>new Date(b.date)-new Date(a.date));
+ let h='';
+ if(!items.length){h=`<div class="empty"><p><b>Nog geen activiteiten.</b></p><p>${auth?'Druk op <b>Ophalen</b> om je runs en ritten uit Garmin te laden.':'Koppel Garmin om je runs en ritten te laden, open een FIT-bestand, of bekijk eerst het voorbeeld.'}</p><div class="acts" style="justify-content:center"><button id="eRun">Voorbeeld: hardlopen</button><button id="eBike">Voorbeeld: fietsen</button></div></div>`}
+ else{h='<div class="list">'+items.map(a=>{const done=db.acts[a.id];const lost=done?done.events.reduce((s,e)=>s+e.loss,0):null;
+  return `<button class="act" data-id="${esc(a.id)}"><div class="t">${a.sport==='bike'?'🚲':'🏃'} <span>${esc(a.name)}</span></div><div class="m">${fdate(a.local||a.date)} · ${km(a.dist)} km · ${fmtDur(a.moving)}</div><div style="margin-top:6px">${done?`<span class="tag ok">Geanalyseerd · ${fmtDur(lost)} verlies</span>`:'<span class="tag">Nog niet bekeken</span>'}</div></button>`}).join('')+'</div>'}
+ $('#main').innerHTML=h;
+ document.querySelectorAll('.act').forEach(b=>b.onclick=()=>openAct(b.dataset.id));
+ $('#eRun')&&($('#eRun').onclick=()=>openAct('demo-run'));$('#eBike')&&($('#eBike').onclick=()=>openAct('demo-bike'));
+}
+
+function speedColor(r){return r>=1.08?cv('--fast2'):r>=1.03?cv('--fast1'):r>0.97?cv('--same'):r>0.9?cv('--slow1'):cv('--slow2')}
+function lossByCat(events){const o={};for(const e of events){const c=catOf(e);if(c==='knop')continue;o[c]=(o[c]||0)+e.loss}return o}
+
+let openEv=new Set(),openFor=null;
+function renderDetail(){
+ const {act,res,streams}=mem[current];const bike=act.sport==='bike';const ev=res.events;
+ if(openFor!==current){openEv=new Set();openFor=current}
+ const lc=lossByCat(ev),tot=Object.values(lc).reduce((a,b)=>a+b,0);
+ const order=['stilstand','pijn','heuvel','wind','moe','anders','onverklaard'];
+ const cats=order.filter(c=>lc[c]>=1);
+ const top=[...cats].sort((a,b)=>lc[b]-lc[a]).slice(0,2);
+ const why=tot<10?`Bijna geen tijd verloren: mooi gelijkmatig ${bike?'gereden':'gelopen'}.`:`Vooral door ${top.map(c=>`${CAUSE[c].n.toLowerCase()} (${fmtDur(lc[c])})`).join(' en ')}.`;
+ const isDemo=current.startsWith('demo');
+ R3.d=prep3d();
+ // kop in de donkere band
+ $('#hero').innerHTML=`
+ <div class="l">
+  <div class="acts"><button id="back">← Activiteiten</button>${isDemo?'<span class="tag">Voorbeeld met nepgegevens</span>':current.startsWith('fit-')?'<span class="tag">Uit FIT-bestand</span>':`<a class="btn" href="https://connect.garmin.com/modern/activity/${esc(current)}" target="_blank" rel="noopener">Bekijk in Garmin Connect</a>`}</div>
+  <p class="meta">${esc(act.name)} · ${fdate(act.local||act.date)} ${ftime(act.local||act.date)} · ${km(res.totalD)} km</p>
+  <h2 class="big">Je liet <em>${fmtDur(tot)}</em> liggen</h2>
+  <p class="why">${esc(why)}</p>
+  ${cats.length?`<div class="lossbar" role="img" aria-label="Tijdverlies: ${cats.map(c=>CAUSE[c].n+' '+fmtDur(lc[c])).join(', ')}">${cats.map(c=>`<i style="flex:${lc[c]};background:${CAUSE[c].b}"></i>`).join('')}</div>
+  <div class="losslg">${cats.map(c=>`<span><i style="background:${CAUSE[c].b}"></i>${CAUSE[c].n} <b>${fmtDur(lc[c])}</b></span>`).join('')}</div>`:''}
+ </div>
+ <div class="stats">
+  <div class="stat"><span>In beweging</span><b>${fmtDur(res.moving)}</b></div>
+  <div class="stat"><span>${bike?'Gem. snelheid':'Gem. tempo'}</span><b>${spd(res.vb,bike)}</b></div>
+  <div class="stat">${res.hrMed?`<span>Hartslag</span><b>${Math.round(res.hrMed)}</b>`:`<span>Totale tijd</span><b>${fmtDur(res.elapsed)}</b>`}</div>
+ </div>`;
+ $('#back').onclick=()=>{view='list';render()};
+ // inhoud
+ const extra=[];const w=res.wind;
+ if(res.drift!=null)extra.push(res.drift>5?`Je hartslag liep ${res.drift.toFixed(0)}% op bij gelijk ${bike?'vermogen':'tempo'}: teken van vermoeidheid in de tweede helft.`:`Je hartslag bleef stabiel ten opzichte van je ${bike?'snelheid':'tempo'} (${res.drift.toFixed(0)}% verloop).`);
+ if(res.startFast!=null&&res.startFast>4)extra.push(`Je eerste 20% ging ${res.startFast.toFixed(0)}% sneller dan je gemiddelde (gecorrigeerd voor hoogte).`);
+ if(w)extra.push(`Wind: ca. ${Math.round(w.speed)} km/u uit het ${windName(w.dir)} (Open-Meteo, op 10 m hoogte).`);
+ if(!res.hasHR)extra.push('Geen hartslag in deze activiteit: vermoeidheid is een schatting op basis van tempo.');
+ $('#main').innerHTML=`
+ <div class="dgrid">
+  <section class="panel a-map flush" aria-label="Kaart"><div id="map"></div>
+   <div class="legend pad"><span><i style="background:var(--fast2)"></i>sneller</span><span><i style="background:var(--fast1)"></i>iets sneller</span><span><i style="background:var(--same)"></i>je gemiddelde</span><span><i style="background:var(--slow1)"></i>iets trager</span><span><i style="background:var(--slow2)"></i>trager</span></div></section>
+  <section class="panel a-mom" aria-labelledby="momh"><h3 id="momh">${ev.length} ${ev.length===1?'moment':'momenten'}</h3><p class="note">Wat was het? Jouw keuze telt mee in je trend.</p><div id="evs"></div></section>
+  <section class="panel a-prof" aria-labelledby="profh"><div class="profhead"><h3 id="profh">Verloop</h3><div id="readout">Beweeg over het verloop om de plek op de kaart te zien.</div></div><div class="prof" id="prof"></div></section>
+ </div>
+ ${R3.d?`<section class="panel r3d" aria-labelledby="r3dh">
+  <div class="r3dhead"><div><h3 id="r3dh">Je route in 3D</h3><p class="note" id="r3dsub" style="margin:0"></p></div>
+   <div class="ctl"><div class="seg" role="group" aria-label="Hoogte van de wand" id="r3dhgt"></div><div class="seg" role="group" aria-label="Kleur van de route" id="r3dmode"></div>
+    <button class="iconbtn" id="r3dL" aria-label="Draai naar links"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+    <button class="iconbtn" id="r3dR" aria-label="Draai naar rechts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>
+    <button id="r3dMap" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Kaart</button>
+    <button id="r3dSolid" class="tog" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="12" height="12" rx="1"/><rect x="9" y="3" width="12" height="12" rx="1" stroke-dasharray="2 2"/></svg>Doorzichtig</button></div></div>
+  <div id="r3d"></div>
+  <div class="r3drow"><label>Positie op de route<input type="range" id="r3dpos" min="0" max="${R3.d.pts.length-1}" value="0"></label><label class="tilt">Kijkhoek<input type="range" id="r3dtilt" min="12" max="75" value="28"></label><label class="tilt">Uitrekken<input type="range" id="r3dstr" min="0.5" max="2.5" step="0.1" value="1"></label><div class="ro" id="r3dro"></div></div>
+  <div class="r3dact"><button id="r3dPlay" aria-pressed="false"></button><button id="r3dStl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>3D-print (STL)</button><button id="r3dPng"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 7"/></svg>Opslaan als PNG</button>
+   <p class="note" id="r3dStlNote" style="margin:0">Sleep in de grafiek om te draaien (met de muis omhoog en omlaag: kantelen). De 3D-print is 15 cm breed op een voet met datum, afstand en tijd, in de hoogte en uitrekking die je nu ziet.</p></div>
+  <div class="legend" id="r3dlg"></div>
+ </section>`:''}
+ <div class="bottom">
+  ${kmCard(res,bike)}
+  ${bestCard(act,streams)}
+  ${extra.length?`<section class="soft"><h3>Totaalbeeld</h3>${extra.map(t=>`<p>${esc(t)}</p>`).join('')}</section>`:''}
+  <section class="soft"><h3>Volgende keer</h3><ol>${nextTips(res,lc,bike).map(t=>`<li>${t}</li>`).join('')}</ol></section>
+  ${zonesCard(streams,bike)}
+  ${lastRuns(act,res)}
+ </div>`;
+ map=new TileMap($('#map'),key=>hl(key,true));
+ const lines=[];let curL=null;
+ for(const b of res.bins){const color=speedColor(b.sv/res.vb);const pts=[];for(let i=b.i0;i<=b.i1;i+=bike?2:1)pts.push(streams.latlng[i]);pts.push(streams.latlng[b.i1]);
+  if(curL&&curL.color===color&&curL.end===b.i0){curL.pts.push(...pts);curL.end=b.i1}else{curL={color,pts:curL?[curL.pts[curL.pts.length-1],...pts]:pts,end:b.i1};lines.push(curL)}}
+ map.set(lines,ev.map(e=>pinOf(e)));
+ drawEvents();drawProfile();init3d();
+}
+function nextTips(res,lc,bike){
+ const t=[],ev=res.events,woord=bike?'rit':'run';
+ if((lc.stilstand||0)>=(bike?90:40))t.push(`Stilstand kostte je ${fmtDur(lc.stilstand)}. Kies een route met minder kruisingen, of een rondje in een park.`);
+ const pain=ev.filter(e=>e.label==='pijn');
+ if(pain.length)t.push(`Pijn bij km ${pain.map(e=>km(e.km*1000)+(e.note?' ('+esc(e.note)+')':'')).join(', ')}. Komt het terug? Neem een extra rustdag; blijft het, laat een fysiotherapeut kijken.`);
+ if(res.startFast!=null&&res.startFast>4)t.push(`Begin rustiger: je eerste 20% ging ${res.startFast.toFixed(0)}% sneller dan je gemiddelde.`);
+ if(res.drift!=null&&res.drift>5)t.push(`Je hartslag liep ${res.drift.toFixed(0)}% op. Een wekelijkse rustige ${bike?'duurrit':'duurloop'} helpt, elke week hooguit 10% langer.`);
+ if((lc.heuvel||0)>=(bike?60:25))t.push(`Hellingen kostten ${fmtDur(lc.heuvel)}. ${bike?'Rij één keer per week een paar korte klimmetjes.':'Doe één keer per week 6 korte heuvelsprints.'}`);
+ if((lc.wind||0)>=(bike?45:20))t.push(`Tegenwind kostte ${fmtDur(lc.wind)}. Begin tegen de wind in, dan heb je hem op de terugweg mee.`);
+ const open=ev.filter(e=>!e.label&&e.type!=='marker').length;
+ if(open)t.push(`Label nog ${open} ${open===1?'moment':'momenten'}: dan wordt je trend beter.`);
+ if(!t.length)t.push(`Mooi gelijkmatig. Houd dit ${bike?'tempo':'tempo'} vast en bouw de afstand rustig op.`);
+ return t.slice(0,3);
+}
+const ZCOL=['#9fb2c3','#4cc7bd','#e0b234','#ff9a4d','#ff5f5f'];
+function zoneTimes(streams){const HR=streams.heartrate,T=streams.time;if(!HR)return null;
+ const own=!!db.zones,fl=db.zones||[.5,.6,.7,.8,.9].map(p=>Math.round(p*(db.hrMax||190)));
+ const z=[0,0,0,0,0];let tot=0;
+ for(let i=1;i<T.length;i++){const dt=T[i]-T[i-1],h=HR[i];if(dt<=0||dt>10||!h||h<fl[0])continue;let k=4;while(k>0&&h<fl[k])k--;z[k]+=dt;tot+=dt}
+ return tot>120?{z,tot,fl,own}:null}
+function zonesCard(streams,bike){const zt=zoneTimes(streams);if(!zt)return '';
+ const pc=zt.z.map(t=>t/zt.tot*100),easy=pc[0]+pc[1],hard=pc[3]+pc[4];
+ const msg=hard>=40?`Zwaar: ${Math.round(hard)}% in zone 4–5. Plan hierna een rustige dag.`
+  :pc[2]>=35?`${Math.round(pc[2])}% in zone 3, de "grijze zone": te hard om rustig te zijn, te zacht voor snelheid. Doe rustige ${bike?'ritten':'runs'} echt in zone 2.`
+  :easy>=70?`Mooi rustig: ${Math.round(easy)}% in zone 1–2. Goed voor je basis.`:'';
+ return `<section class="soft"><h3>Hartslagzones</h3>
+ <div class="zbar" role="img" aria-label="Tijd per zone: ${zt.z.map((t,i)=>'zone '+(i+1)+' '+fmtDur(t)).join(', ')}">${zt.z.map((t,i)=>t?`<i style="flex:${t};background:${ZCOL[i]}"></i>`:'').join('')}</div>
+ <div class="zlg">${zt.z.map((t,i)=>`<span><i style="background:${ZCOL[i]}"></i>Z${i+1} <b>${Math.round(pc[i])}%</b></span>`).join('')}</div>
+ ${msg?`<p>${esc(msg)}</p>`:''}<p class="note">${zt.own?'Jouw zones uit Garmin':'Standaardzones; koppel Garmin voor jouw eigen zones'} (Z1 vanaf ${zt.fl[0]}, Z5 vanaf ${zt.fl[4]}).</p></section>`}
+function similar(act,res){
+ const cand=Object.values(db.acts).filter(a=>a.id!==current&&a.sport===act.sport&&!a.id.startsWith('demo')&&a.v&&a.dist&&Math.abs(a.dist-res.totalD)/res.totalD<0.3&&new Date(a.date)<new Date(act.date))
+  .sort((a,b)=>new Date(b.date)-new Date(a.date));
+ const o=cand[0];if(!o)return '';const bike=act.sport==='bike';
+ let verdict='';
+ if(o.hr&&res.hrMed){const d=((res.vb/res.hrMed)/(o.v/o.hr)-1)*100;
+  verdict=d>3?'Meer snelheid voor dezelfde hartslag: je wordt fitter.':d<-3?`Dit kostte meer moeite dan toen: moe, warm${bike?', wind':''} of ziek?`:'Ongeveer even fit als toen.'}
+ return `<p class="cmp"><b>Vergelijkbaar:</b> ${esc(o.name)}, ${fdate(o.local||o.date)} (${km(o.dist)} km). Toen ${spd(o.v,bike)}${o.hr?' bij hartslag '+o.hr:''}, nu ${spd(res.vb,bike)}${res.hrMed?' bij '+Math.round(res.hrMed):''}. ${esc(verdict)}</p>`}
+function lastRuns(act,res){const sport=act.sport,cmp=similar(act,res);
+ const acts=Object.values(db.acts).filter(a=>a.sport===sport).sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(-6);
+ const woorden=sport==='bike'?'ritten':'runs';
+ if(acts.length<2)return `<section class="soft"><h3>Laatste ${woorden}</h3><p>Na een paar ${woorden} zie je hier of je minder tijd laat liggen.</p>${cmp}</section>`;
+ const loss=a=>a.events.reduce((s,e)=>s+e.loss,0),max=Math.max(...acts.map(loss),1);
+ return `<section class="soft"><h3>Laatste ${acts.length} ${woorden}</h3><p>Tijdverlies per ${sport==='bike'?'rit':'run'}</p>
+ <div class="bars" role="img" aria-label="Tijdverlies laatste ${acts.length} ${woorden}: ${acts.map(a=>fmtDur(loss(a))).join(', ')}">${acts.map(a=>`<div class="${a.id===current?'cur':''}"><i style="height:${Math.max(6,Math.round(loss(a)/max*80))}px"></i><span>${fmtDur(loss(a))}</span></div>`).join('')}</div>${cmp}</section>`;
+}
+function pinOf(e){const c=catOf(e);return {ll:e.ll,key:e.key,text:String(e.no),color:c==='knop'?cv('--bg'):cv(CAUSE[c].c),ink:c==='knop'?cv('--ink'):cv('--bg'),ring:(e.marked||c==='knop')?cv('--ink'):null,title:`${e.no}. ${CAUSE[c].n} – ${e.why}`}}
+function drawEvents(){
+ const {act,res}=mem[current];const bike=act.sport==='bike';
+ $('#evs').innerHTML=res.events.length?res.events.map(e=>{const c=catOf(e);const open=openEv.has(e.key)||!e.label;const todo=!e.label&&e.type!=='marker';
+  const sug=!e.label&&e.sug?` · voorstel: ${e.sug}`:'';
+  return `<div class="ev${todo?' todo':''}" id="ev-${e.key}" data-key="${e.key}">
+  <button type="button" class="badge" style="background:${c==='knop'?'var(--bg)':`var(${CAUSE[c].c})`};${c==='knop'||e.marked?'box-shadow:0 0 0 3px var(--ink) inset;':''}${c==='knop'?'color:var(--ink)':''}" aria-label="Toon moment ${e.no} op de kaart">${e.no}</button>
+  <div class="evb"><div class="evh"><span class="w">${e.type==='slow'&&!e.label?`<span style="color:var(${CAUSE[e.cause].c})">${CAUSE[e.cause].n}?</span> `:''}${esc(e.why)}</span>${e.loss>=1?`<span class="loss">${fmtDur(e.loss)}</span>`:''}</div>
+  <div class="m">km ${km(e.km*1000)}${sug}${e.note&&!open?' · '+esc(e.note):''}</div>
+  ${open?`<div class="chips" role="group" aria-label="Wat was het bij moment ${e.no}?">${LABELS.map(l=>`<button type="button" data-l="${l}" aria-pressed="${e.label===l}">${l}</button>`).join('')}</div>
+  <input type="text" value="${esc(e.note)}" placeholder="Opmerking, bijv. kuit links of lang rood" aria-label="Opmerking bij moment ${e.no}">`
+  :`<button type="button" class="pill" data-open aria-label="Label van moment ${e.no} wijzigen">${esc(e.label)} <span>· wijzig</span></button>`}</div></div>`}).join(''):`<p class="note">Geen opvallende momenten gevonden. Mooi gelijkmatig ${bike?'gereden':'gelopen'}.</p>`;
+ document.querySelectorAll('.ev').forEach(el=>{const key=el.dataset.key;
+  el.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{setLabel(current,key,b.dataset.l);openEv.delete(key);refreshAfterLabel(key)});
+  const inp=el.querySelector('input');if(inp)inp.onchange=e=>setLabel(current,key,undefined,e.target.value.trim());
+  const op=el.querySelector('[data-open]');if(op)op.onclick=()=>{openEv.add(key);drawEvents();hl(key,false,true)};
+  el.querySelector('.badge').onclick=()=>hl(key,false)});
+}
+function refreshAfterLabel(key){const y=window.scrollY;renderDetailKeepMap(key);window.scrollTo({top:y})}
+function renderDetailKeepMap(key){ // labels veranderen kleuren en totalen: alles opnieuw, kaartstand bewaren
+ const st=map?{z:map.z,cx:map.cx,cy:map.cy}:null;renderDetail();if(st){map.z=st.z;map.cx=st.cx;map.cy=st.cy;map.draw()}hl(key,false,true)}
+function hl(key,scroll,quiet){document.querySelectorAll('.ev.hl').forEach(x=>x.classList.remove('hl'));const el=document.getElementById('ev-'+key);if(!el)return;el.classList.add('hl');
+ if(scroll)el.scrollIntoView({behavior:'smooth',block:'center'});const e=mem[current].res.events.find(x=>x.key===key);if(e&&!quiet){map.panTo(e.ll);map.setCursor(e.ll)}}
+
+/* profiel: drie kleine grafieken onder elkaar met dezelfde afstandsas (geen dubbele as) */
+function drawProfile(){
+ const {act,res}=mem[current];const bike=act.sport==='bike';const box=$('#prof');const Wd=box.clientWidth||600;const L=46,R=8;
+ const bins=res.bins;if(!bins.length){box.innerHTML='';return}const maxKm=res.totalD/1000;
+ const X=k=>L+(k/maxKm)*(Wd-L-R);
+ const panels=[{key:'v',title:bike?'Snelheid (km/u)':'Tempo (min/km)',h:136}];
+ if(res.hasAlt)panels.push({key:'alt',title:'Hoogte (m)',h:70});
+ if(res.hasHR)panels.push({key:'hr',title:'Hartslag',h:70});
+ let html='';
+ for(const p of panels){let vals,fmt,inv=false;
+  if(p.key==='v'){vals=bins.map(b=>b.sv);fmt=v=>bike?fmtKmh(v):fmtPace(v)}
+  else if(p.key==='alt'){vals=bins.map(b=>b.alt);fmt=v=>Math.round(v)}
+  else{vals=bins.map(b=>b.hrv);fmt=v=>Math.round(v)}
+  const ok=vals.filter(v=>v!=null&&isFinite(v));let lo=Math.min(...ok),hi=Math.max(...ok);
+  if(p.key==='v'){lo=Math.max(lo,res.vb*0.55);hi=Math.min(hi,res.vb*1.4)}
+  if(hi-lo<1e-6){hi=lo+1}const pad=(hi-lo)*0.1;lo-=pad;hi+=pad;const top=p.key==='v'?34:18,bot=p.h-4;
+  const Y=v=>bot-(clamp(v,lo,hi)-lo)/(hi-lo)*(bot-top);
+  let s=`<svg height="${p.h}" viewBox="0 0 ${Wd} ${p.h}" data-k="${p.key}" role="img" aria-label="${p.title} over de afstand">`;
+  if(p.key==='v')for(const e of res.events){if(e.type!=='slow'&&e.type!=='stop')continue;const c=catOf(e);const x0=X(e.km),x1=Math.max(x0+3,X((streamsD(e.i1))/1000));
+   s+=`<rect x="${x0}" y="${top}" width="${x1-x0}" height="${bot-top}" fill="var(${CAUSE[c].c})" opacity=".16"/><text x="${(x0+x1)/2}" y="${top-4}" text-anchor="middle" class="lbl">${e.no}</text>`}
+  s+=`<line x1="${L}" x2="${Wd-R}" y1="${bot}" y2="${bot}" stroke="var(--line)"/>`;
+  [lo+pad,hi-pad].forEach(v=>{s+=`<text x="${L-6}" y="${Y(v)+4}" text-anchor="end" class="lbl">${fmt(v)}</text>`});
+  if(p.key==='v'){s+=`<line x1="${L}" x2="${Wd-R}" y1="${Y(res.vb)}" y2="${Y(res.vb)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`}
+  const pts=bins.map((b,i)=>vals[i]==null?null:`${X(b.km).toFixed(1)},${Y(vals[i]).toFixed(1)}`).filter(Boolean);
+  if(p.key==='alt')s+=`<polygon points="${X(bins[0].km)},${bot} ${pts.join(' ')} ${X(bins[bins.length-1].km)},${bot}" fill="var(--soft)" stroke="var(--muted)" stroke-width="1.5"/>`;
+  else s+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${p.key==='v'?'var(--ink)':'var(--c-pijn)'}" stroke-width="2" stroke-linejoin="round"/>`;
+  s+=`<text x="${L}" y="12" class="ttl">${p.title}</text><line class="xh" x1="0" x2="0" y1="${top}" y2="${bot}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/></svg>`;html+=s}
+ const n=Math.min(10,Math.floor(maxKm));const step=maxKm>60?10:maxKm>25?5:maxKm>12?2:1;
+ html+=`<svg height="18" viewBox="0 0 ${Wd} 18" aria-hidden="true">`;for(let k=0;k<=maxKm;k+=step)if(X(k)<Wd-R-28)html+=`<text x="${X(k)}" y="13" text-anchor="middle" class="lbl">${k}</text>`;html+=`<text x="${Wd-R}" y="13" text-anchor="end" class="lbl">km</text></svg>`;
+ box.innerHTML=html;
+ const move=e=>{const r=box.getBoundingClientRect();const x=e.clientX-r.left;if(x<L)return;const k=clamp((x-L)/(Wd-L-R)*maxKm,0,maxKm);
+  let bi=0,bd=1e9;bins.forEach((b,i)=>{const d=Math.abs(b.km-k);if(d<bd){bd=d;bi=i}});const b=bins[bi];
+  box.querySelectorAll('.xh').forEach(l=>{l.setAttribute('x1',X(b.km));l.setAttribute('x2',X(b.km));l.setAttribute('visibility','visible')});
+  $('#readout').innerHTML=`km <b>${km(b.km*1000)}</b> · ${bike?'snelheid':'tempo'} <b>${spd(b.sv,bike)}</b>${b.alt!=null?` · hoogte <b>${Math.round(b.alt)} m</b>`:''} · helling <b>${b.g.toFixed(1).replace('.',',')}%</b>${b.hrv?` · hartslag <b>${Math.round(b.hrv)}</b>`:''}${res.wind?` · wind <b>${b.hw>0?Math.round(b.hw)+' km/u tegen':Math.round(-b.hw)+' km/u mee'}</b>`:''}`;
+  map.setCursor(b.ll)};
+ box.onpointermove=move;box.onpointerdown=move;
+ box.onpointerleave=()=>{box.querySelectorAll('.xh').forEach(l=>l.setAttribute('visibility','hidden'))};
+}
+const streamsD=i=>mem[current].streams.distance[i];
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==='detail'&&mem[current]){drawProfile();draw3d()}},200)});
+
+/* ---------- route in 3D: hoogte = hartslag (zonder hartslag: snelheid), met de kaart als vloer ---------- */
+// De vloer is een vlakke projectie (draaien + kantelen), dus elke kaarttegel past er met één SVG-matrix precies op.
+const R3={ang:-35,tilt:28,mode:'hr',hgt:'val',solid:true,stretch:1,pos:0,id:null,d:null,map:true};
+// vlakke route in de stand Hoogte: automatisch uitrekken tot de route ongeveer 80% van de as vult (tot je zelf schuift)
+const autoStr=D=>{if(R3.strTouched||!D)return;R3.stretch=R3.hgt==='alt'&&D.hasAlt?clamp(Math.round(.8/Math.max(D.afr,.1)*10)/10,1,2.5):1;const s=$('#r3dstr');if(s)s.value=R3.stretch};
+const gradeCol=g=>cv(g<=-4?'--gd2':g<=-1.5?'--gd1':g<1.5?'--gfl':g<4?'--gu1':g<7?'--gu2':'--gu3');
+const zIdx=(h,fl)=>{let k=4;while(k>0&&h<fl[k])k--;return k};
+const zFloors=()=>db.zones||[.5,.6,.7,.8,.9].map(p=>Math.round(p*(db.hrMax||190)));
+const E3=1.15; // halve breedte van de vloer, in route-eenheden
+function prep3d(){const {act,res}=mem[current];let bins=res.bins.filter(b=>b.ll&&b.sv>0);if(bins.length<10)return null;
+ const step=Math.ceil(bins.length/320);if(step>1)bins=bins.filter((b,i)=>i%step===0||i===bins.length-1);
+ const latc=bins.reduce((s,b)=>s+b.ll[0],0)/bins.length,lonc=bins.reduce((s,b)=>s+b.ll[1],0)/bins.length,kx=111320*Math.cos(latc*Math.PI/180),ky=110540;
+ const pts=bins.map(b=>({b,x:(b.ll[1]-lonc)*kx,y:-(b.ll[0]-latc)*ky,fat:0}));
+ const ext=Math.max(...pts.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y))))||1;pts.forEach(p=>{p.x/=ext;p.y/=ext});
+ const hasHR=bins.filter(b=>b.hrv).length>bins.length*0.6;
+ if(hasHR){ // vermoeidheid = hartslagdrift: hoeveel meer hartslag je nodig hebt voor hetzelfde (hellingsgecorrigeerde) tempo dan aan het begin
+  const eff=bins.map(b=>b.hrv&&b.gap?b.gap/b.hrv:null),n=bins.length,s0=Math.floor(n*0.1),s1=Math.max(s0+5,Math.floor(n*0.35));
+  const base=median(eff.slice(s0,s1).filter(Boolean)),raw=eff.map(v=>v&&base?Math.max(0,(1-v/base)*100):null);
+  pts.forEach((p,i)=>{let s=0,c=0;for(let j=Math.max(0,i-3);j<=Math.min(n-1,i+3);j++)if(raw[j]!=null){s+=raw[j];c++}p.fat=c?s/c:0})}
+ const vals=pts.map(p=>hasHR?p.b.hrv:p.b.sv).filter(v=>v!=null);
+ let lo=Math.min(...vals),hi=Math.max(...vals);
+ if(hasHR){lo=Math.floor(lo/10)*10;hi=Math.ceil(hi/10)*10}else{lo=Math.max(0,lo*0.9);hi=Math.min(hi,res.vb*1.5)}
+ if(hi-lo<1e-6)hi=lo+1;
+ // hoogte: gaten opvullen; schaal minstens 20 m, met wat ruimte onder het laagste punt zodat er altijd een wand staat
+ let la=null;pts.forEach(p=>{if(p.b.alt!=null)la=p.b.alt;p.alt=la});const f0=pts.find(p=>p.alt!=null);pts.forEach(p=>{if(p.alt==null&&f0)p.alt=f0.alt});
+ const al=bins.filter(b=>b.alt!=null).map(b=>b.alt),hasAlt=al.length>bins.length*0.6;let alo=0,ahi=1;
+ let afr=1; // deel van de hoogte-as dat de route echt gebruikt (klein = vlakke route)
+ if(hasAlt){const a0=Math.min(...al),a1=Math.max(...al),rg=Math.max(a1-a0,20);alo=Math.floor((a0-rg*.15)/5)*5;if(a0>=0)alo=Math.max(0,alo);ahi=alo+Math.ceil(Math.max(a1-alo,20)/15)*15;afr=(a1-a0)/(ahi-alo)} // stappen van 5 m op de as
+ const tot=bins[bins.length-1].km,kst=[.5,1,2,5,10,20,50].find(s=>tot/s<=9)||100; // km-paaltjes: hoogstens 9 stuks
+ return {pts,hasHR,lo,hi,hasAlt,alo,ahi,afr,kst,bike:act.sport==='bike',tiles:tiles3d(latc,lonc,kx,ky,ext)}}
+function tiles3d(latc,lonc,kx,ky,ext){ // OSM-tegels die de vloer bedekken, met hun plek in route-eenheden
+ const half=E3*ext,tm=40075016*Math.cos(latc*Math.PI/180);let z=clamp(Math.round(Math.log2(tm/(2*half/5))),10,17),out;
+ const lonOf=(x,n)=>x/n*360-180,latOf=(y,n)=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
+ do{const n=2**z,tx=l=>(l+180)/360*n,ty=l=>{const r=l*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};
+  const x0=Math.floor(tx(lonc-half/kx)),x1=Math.floor(tx(lonc+half/kx)),y0=Math.floor(ty(latc+half/ky)),y1=Math.floor(ty(latc-half/ky));out=[];
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)out.push({url:`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+   px:(lonOf(x,n)-lonc)*kx/ext,py:-(latOf(y,n)-latc)*ky/ext,w:(lonOf(x+1,n)-lonOf(x,n))*kx/ext,h:(latOf(y,n)-latOf(y+1,n))*ky/ext});
+  z--}while(out.length>64&&z>=10);
+ return out}
+function draw3d(){const box=$('#r3d'),D=R3.d;if(!box||!D)return;const {pts,hasHR,lo,hi,bike}=D,res=mem[current].res,fl=zFloors(),E=E3;
+ if(!hasHR&&R3.mode!=='grade')R3.mode='speed';
+ if(!D.hasAlt){R3.hgt='val';if(R3.mode==='grade')R3.mode=hasHR?'hr':'speed'}
+ const ALT=R3.hgt==='alt',LO=ALT?D.alo:lo,HI=ALT?D.ahi:hi,hName=ALT?'hoogte':hasHR?'hartslag':'snelheid';
+ const cName={hr:'hartslagzone',fat:'vermoeidheid (hartslagdrift)',speed:'snelheid',grade:'helling'}[R3.mode];
+ // vaste lagen (vloer, kaart, rand) één keer per activiteit; daarna alleen hun stand bijwerken, dan knippert de kaart niet bij draaien
+ if(box.dataset.id!==current||!box.querySelector('svg')){box.dataset.id=current;
+  box.innerHTML=`<svg role="img"><defs><clipPath id="r3clip"><polygon/></clipPath><filter id="r3blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter></defs><polygon class="r3floor" fill="var(--soft)"/><g class="r3tiles" clip-path="url(#r3clip)">${D.tiles.map(t=>`<image href="${t.url}" width="256" height="256" preserveAspectRatio="none"/>`).join('')}</g><polygon class="r3edge" fill="none" stroke="var(--line)" stroke-width="1.5"/><g class="r3rest"></g></svg>`}
+ const svg=box.querySelector('svg');
+ const nar=(box.clientWidth||900)<520,ph=R3.tilt*Math.PI/180,CX=460,CY=330,RX=250,RY=RX*Math.sin(ph),HZ=(nar?330:200)*Math.cos(ph)*R3.stretch;
+ const a=R3.ang*Math.PI/180,c=Math.cos(a),s=Math.sin(a),f=v=>v.toFixed(1);
+ const P=(x,y,z)=>{const xr=x*c-y*s,yr=x*s+y*c;return [CX+xr*RX,CY+yr*RY-z*HZ,yr]};
+ const val=p=>ALT?p.alt:hasHR?p.b.hrv:p.b.sv,zf=v=>v==null?0:clamp((v-LO)/(HI-LO),0,1);
+ const col=p=>R3.mode==='grade'?gradeCol(p.b.g):R3.mode==='speed'?speedColor(p.b.sv/res.vb):R3.mode==='fat'?cv('--f'+(p.fat<1?1:p.fat<2.5?2:p.fat<4?3:p.fat<6?4:5)):ZCOL[zIdx(p.b.hrv||0,fl)];
+ const cor=[[-E,-E],[E,-E],[E,E],[-E,E]].map(q=>P(q[0],q[1],0)),poly=cor.map(q=>f(q[0])+','+f(q[1])).join(' ');
+ const gr=pts.map(p=>P(p.x,p.y,0)),tp=pts.map(p=>P(p.x,p.y,zf(val(p))));
+ const fi=cor.reduce((m,q,i)=>q[2]<cor[m][2]?i:m,0),ax=cor[fi];
+ // kader passend om vloer en route; op een smal scherm schaalt tekst mee (k) zodat hij leesbaar blijft
+ const xs=[...cor,...tp].map(q=>q[0]),ys=[...cor,...tp].map(q=>q[1]).concat(ax[1]-HZ);
+ const vx=Math.min(...xs)-30,vw=Math.max(...xs)-vx+30,k=Math.max(1,vw/((box.clientWidth||vw)*1.15)),sk=Math.sqrt(k),left=ax[0]-vx>60*k;
+ const vy=Math.min(Math.min(...cor.map(q=>q[1])),Math.min(...tp.map(q=>q[1]))-30*k,ax[1]-HZ-28*k)-6,vh=Math.max(...ys)-vy+16; // ruimte voor as-titel en km-labels
+ svg.setAttribute('viewBox',`${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}`);svg.setAttribute('font-size',f(12*k));
+ svg.setAttribute('aria-label',`Route in 3D op de kaart. Hoogte: ${hName}. Kleur: ${cName}.`);
+ svg.querySelector('.r3floor').setAttribute('points',poly);svg.querySelector('#r3clip polygon').setAttribute('points',poly);svg.querySelector('.r3edge').setAttribute('points',poly);
+ const tg=svg.querySelector('.r3tiles');tg.style.display=R3.map?'':'none';
+ if(R3.map)tg.querySelectorAll('image').forEach((im,j)=>{const t=D.tiles[j],sx=t.w/256*1.004,sy=t.h/256*1.004; // 0,4% overlap tegen naden
+  im.setAttribute('transform',`matrix(${RX*c*sx} ${RY*s*sx} ${-RX*s*sy} ${RY*c*sy} ${CX+RX*(c*t.px-s*t.py)} ${CY+RY*(s*t.px+c*t.py)})`)});
+ let h='';
+ if(!R3.map)for(let g=-E;g<=E+1e-6;g+=E/2){const p1=P(g,-E,0),p2=P(g,E,0),q1=P(-E,g,0),q2=P(E,g,0);h+=`<line x1="${f(p1[0])}" y1="${f(p1[1])}" x2="${f(p2[0])}" y2="${f(p2[1])}" stroke="var(--line)"/><line x1="${f(q1[0])}" y1="${f(q1[1])}" x2="${f(q2[0])}" y2="${f(q2[1])}" stroke="var(--line)"/>`}
+ const gline=gr.map(q=>f(q[0])+','+f(q[1])).join(' ');
+ h+=`<polyline points="${gline}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="${f(9*sk)}" stroke-linejoin="round" filter="url(#r3blur)"/>`;
+ h+=`<polyline points="${gline}" fill="none" stroke="var(--ink)" stroke-opacity=".55" stroke-width="${f(2*sk)}" stroke-linejoin="round"/>`;
+ h+=`<line x1="${f(ax[0])}" y1="${f(ax[1])}" x2="${f(ax[0])}" y2="${f(ax[1]-HZ)}" stroke="var(--muted)" stroke-opacity=".7"/>`;
+ for(let t=0;t<=3;t++){const v=LO+(HI-LO)*t/3,y=ax[1]-t/3*HZ;h+=`<line x1="${f(ax[0]+(left?-5:5)*k)}" x2="${f(ax[0])}" y1="${f(y)}" y2="${f(y)}" stroke="var(--muted)"/><text class="lbl" x="${f(ax[0]+(left?-9:9)*k)}" y="${f(y+4*k)}" text-anchor="${left?'end':'start'}">${ALT||hasHR?Math.round(v):spd(v,bike).replace(/ .*/,'')}</text>`}
+ h+=`<text class="lbl" x="${f(ax[0])}" y="${f(ax[1]-HZ-12*k)}" text-anchor="middle">${ALT?'hoogte (m)':hasHR?'hartslag':bike?'km/u':'tempo'}</text>`;
+ // stip en infolabel eerst bepalen: km-paaltjes onder het label laten we weg
+ const i=clamp(R3.pos,0,pts.length-1),p=pts[i],m=tp[i],g=gr[i],bw=176*k,bh=44*k,bx=clamp(m[0]+14*k,vx+4,vx+vw-bw-4),by=Math.max(vy+4,m[1]-bh-10*k);
+ // km-paaltjes: streepje omhoog vanaf de lijn met de afstand erboven; bij massieve wanden getekend op hun diepte, zodat een wand ervoor ze afdekt
+ const kms={};for(let q=D.kst,j=0;j<pts.length;q+=D.kst){while(j<pts.length&&pts[j].b.km<q)j++;if(j>=pts.length||j>pts.length-3)break;const t=tp[j],L=22*k,ty=t[1]-L-4*k,tw=34*k;
+  if(t[0]+tw>bx-6*k&&t[0]-tw<bx+bw+6*k&&ty+4*k>by-6*k&&ty-14*k<by+bh+6*k)continue; // valt onder het infolabel
+  if(Math.hypot(t[0]-m[0],t[1]-m[1])<26*k)continue; // te dicht bij de stip
+  kms[j]=`<line x1="${f(t[0])}" y1="${f(t[1]-4*sk)}" x2="${f(t[0])}" y2="${f(t[1]-L)}" stroke="var(--ink)" stroke-width="${f(1.2*sk)}"/><text class="lbl halo km" x="${f(t[0])}" y="${f(ty)}" text-anchor="middle">${String(q).replace('.',',')} km</text>`}
+ // tijdens slepen of afspelen: elk tweede punt (sneller op een telefoon); na loslaten weer alles
+ const ix=[];const st=R3.moving&&pts.length>160?2:1;for(let j=0;j<pts.length;j+=st)ix.push(j);if(ix[ix.length-1]!==pts.length-1)ix.push(pts.length-1);
+ const segs=[];for(let j=0;j<ix.length-1;j++)segs.push([(tp[ix[j]][2]+tp[ix[j+1]][2])/2,ix[j],ix[j+1]]);segs.sort((p,q)=>p[0]-q[0]);
+ // massief: wanden dekkend, met licht van linksachter (zoals een maquette); doorzichtig: oude, lichte wanden
+ let lines='';const LX=-0.62,LY=-0.78;
+ for(const [,a0,a1] of segs){const cl=col(pts[a1]),g1=gr[a0],g2=gr[a1],t1=tp[a0],t2=tp[a1],d=`M${f(g1[0])} ${f(g1[1])}L${f(g2[0])} ${f(g2[1])}L${f(t2[0])} ${f(t2[1])}L${f(t1[0])} ${f(t1[1])}Z`;
+  if(R3.solid){const dx=(pts[a1].x-pts[a0].x),dy=(pts[a1].y-pts[a0].y),xr=dx*c-dy*s,yr=dx*s+dy*c,n=Math.hypot(xr,yr)||1,lit=Math.abs((-yr*LX+xr*LY)/n);
+   h+=`<path d="${d}" fill="${cl}" stroke="${cl}" stroke-width=".6" fill-opacity=".92"/><path d="${d}" fill="#000" fill-opacity="${(0.42*(1-lit)).toFixed(2)}"/>`}
+  else h+=`<path d="${d}" fill="${cl}" fill-opacity="${R3.map?.32:.22}"/>`;
+  const ln=`<line x1="${f(t1[0])}" y1="${f(t1[1])}" x2="${f(t2[0])}" y2="${f(t2[1])}" stroke="${cl}" stroke-width="${f(3.5*sk)}" stroke-linecap="round"/>`;
+  if(R3.solid){h+=ln;for(let j=a0+1;j<=a1;j++)if(kms[j]){h+=kms[j];delete kms[j]}}else lines+=ln}
+ // de lijn bovenop: eerst één doorlopende donkere rand, dan de kleuren, zodat hij goed loskomt van de kaart
+ if(!R3.solid)h+=`<polyline points="${ix.map(j=>f(tp[j][0])+','+f(tp[j][1])).join(' ')}" fill="none" stroke="var(--bg)" stroke-width="${f(6.5*sk)}" stroke-linejoin="round" stroke-linecap="round"/>`+lines;
+ h+=Object.values(kms).join('');
+ h+=`<circle cx="${f(tp[0][0])}" cy="${f(tp[0][1])}" r="${f(6*sk)}" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text class="lbl halo" x="${f(tp[0][0])}" y="${f(tp[0][1]-12*k)}" text-anchor="middle">start</text>`;
+ const l1=`km ${km(p.b.km*1000)}${ALT?' · '+Math.round(p.alt)+' m · '+p.b.g.toFixed(1).replace('.',',')+'%':p.b.hrv?' · '+Math.round(p.b.hrv)+' slagen':''}`,l2=`${spd(p.b.sv,bike)}${hasHR?' · drift '+p.fat.toFixed(1).replace('.',',')+'%':''}`;
+ h+=`<line x1="${f(m[0])}" y1="${f(g[1])}" x2="${f(m[0])}" y2="${f(m[1])}" stroke="var(--ink)" stroke-width="${f(1.5*sk)}" stroke-dasharray="${f(3*k)} ${f(3*k)}"/><circle cx="${f(m[0])}" cy="${f(g[1])}" r="${f(4*sk)}" fill="var(--ink)" stroke="var(--bg)" stroke-width="${f(1.5*sk)}"/><circle cx="${f(m[0])}" cy="${f(m[1])}" r="${f(8*sk)}" fill="var(--ink)" stroke="var(--bg)" stroke-width="${f(3*sk)}"/>`;
+ h+=`<rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(bh)}" rx="${f(8*k)}" fill="var(--ink)"/><text x="${f(bx+12*k)}" y="${f(by+19*k)}" font-size="${f(13*k)}" font-weight="600" style="fill:var(--bg)">${esc(l1)}</text><text x="${f(bx+12*k)}" y="${f(by+35*k)}" style="fill:var(--bg);opacity:.8">${esc(l2)}</text>`;
+ svg.querySelector('.r3rest').innerHTML=h;
+ $('#r3dro').innerHTML=[['Afstand',km(p.b.km*1000)+' km'],[bike?'Snelheid':'Tempo',spd(p.b.sv,bike)],...(p.b.hrv?[['Hartslag',Math.round(p.b.hrv)+' · Z'+(zIdx(p.b.hrv,fl)+1)]]:[]),...(hasHR?[['Drift',p.fat.toFixed(1).replace('.',',')+'%']]:[]),...(D.hasAlt?[['Hoogte',Math.round(p.alt)+' m']]:[]),['Helling',p.b.g.toFixed(1).replace('.',',')+'%']].map(r=>`<span><small>${r[0]}</small><b>${r[1]}</b></span>`).join('');
+ const LG={hr:ZCOL.map((c,k)=>[c,`Z${k+1} ${k<4?fl[k]+'–'+(fl[k+1]-1):fl[4]+'+'}`]),
+  speed:[['--fast2','sneller'],['--fast1','iets sneller'],['--same','je gemiddelde'],['--slow1','iets trager'],['--slow2','trager']].map(x=>[cv(x[0]),x[1]]),
+  fat:[['fris',1],['1–2,5% drift',2],['2,5–4%',3],['4–6%',4],['6% of meer',5]].map(x=>[cv('--f'+x[1]),x[0]]),
+  grade:[['--gd2','steil af (−4% en meer)'],['--gd1','af'],['--gfl','vlak (±1,5%)'],['--gu1','op'],['--gu2','klim (4–7%)'],['--gu3','steil (7%+)']].map(x=>[cv(x[0]),x[1]])};
+ $('#r3dlg').innerHTML=LG[R3.mode].map(x=>`<span><i style="background:${x[0]}"></i>${x[1]}</span>`).join('')+(R3.map?'<span class="osm">Kaart © OpenStreetMap-bijdragers</span>':'');
+ $('#r3dsub').textContent=`Hoogte = ${ALT?'hoogte boven zeeniveau':hasHR?'hartslag':'snelheid (geen hartslag in deze activiteit)'} · kleur = ${cName}`;
+ $('#r3dhgt').innerHTML=D.hasAlt?[['val',hasHR?'Hartslag':'Snelheid'],['alt','Hoogte']].map(x=>`<button data-h="${x[0]}" aria-pressed="${R3.hgt===x[0]}">${x[1]}</button>`).join(''):'';
+ $('#r3dhgt').hidden=!D.hasAlt;$('#r3dhgt').querySelectorAll('button').forEach(b=>b.onclick=()=>{R3.hgt=b.dataset.h;if(R3.hgt==='alt'&&R3.mode!=='grade')R3.mode='grade';autoStr(D);draw3d()});
+ $('#r3dSolid').setAttribute('aria-pressed',!R3.solid);
+ $('#r3dmode').innerHTML=[['hr','Zone'],['speed','Snelheid'],['fat','Vermoeidheid'],['grade','Helling']].filter(x=>x[0]==='grade'?D.hasAlt:hasHR||x[0]==='speed').map(x=>`<button data-m="${x[0]}" aria-pressed="${R3.mode===x[0]}">${x[1]}</button>`).join('');
+ $('#r3dmode').querySelectorAll('button').forEach(b=>b.onclick=()=>{R3.mode=b.dataset.m;draw3d()});
+ $('#r3dMap').setAttribute('aria-pressed',R3.map)}
+function init3d(){const D=R3.d,box=$('#r3d');if(!D||!box)return;
+ if(R3.id!==current){R3.id=current;R3.pos=Math.round((D.pts.length-1)*0.6);R3.strTouched=false;autoStr(D)}
+ const rng=$('#r3dpos');rng.value=R3.pos;
+ rng.oninput=()=>{play3d(false);R3.pos=+rng.value;draw3d();map&&map.setCursor(D.pts[R3.pos].b.ll)};
+ const tl=$('#r3dtilt');tl.value=R3.tilt;tl.oninput=()=>{R3.tilt=+tl.value;draw3d()};
+ $('#r3dL').onclick=()=>{R3.ang-=20;draw3d()};$('#r3dR').onclick=()=>{R3.ang+=20;draw3d()};
+ $('#r3dMap').onclick=()=>{R3.map=!R3.map;draw3d()};
+ $('#r3dSolid').onclick=()=>{R3.solid=!R3.solid;draw3d()};
+ play3d(false);$('#r3dPlay').onclick=()=>play3d(!playRaf);
+ $('#r3dStl').onclick=()=>{const r=stl3d();if(r)$('#r3dStlNote').textContent=`STL gemaakt: ${r.w} × ${r.d} mm, wand tot ${r.h} mm hoog, voet 3 mm. Open het in je slicer (bijv. PrusaSlicer, Cura of Bambu Studio); daar kun je ook tekst toevoegen.`};
+ const st=$('#r3dstr');st.value=R3.stretch;st.oninput=()=>{R3.stretch=+st.value;R3.strTouched=true;draw3d()};
+ $('#r3dPng').onclick=async()=>{const b=$('#r3dPng');b.disabled=true;try{const r=await png3d();if(r)$('#r3dStlNote').textContent=`PNG opgeslagen: ${r.w} × ${r.h} pixels (${r.kb} kB).`}catch(e){$('#r3dStlNote').textContent='Opslaan als PNG lukte niet: '+e.message}finally{b.disabled=false}};
+ let drag=null,raf=0;
+ box.onpointerdown=e=>{play3d(false);R3.moving=true;drag={x:e.clientX,y:e.clientY,a:R3.ang,t:R3.tilt,mouse:e.pointerType==='mouse'};box.setPointerCapture(e.pointerId);box.classList.add('drag')};
+ box.onpointermove=e=>{if(!drag)return;R3.ang=drag.a+(e.clientX-drag.x)*0.4;
+  if(drag.mouse){R3.tilt=clamp(drag.t+(e.clientY-drag.y)*0.25,12,75);tl.value=R3.tilt} // op een telefoon blijft verticaal vegen gewoon scrollen
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw3d()})};
+ box.onpointerup=box.onpointercancel=()=>{if(!drag)return;drag=null;R3.moving=false;box.classList.remove('drag');draw3d()};
+ draw3d()}
+/* afspelen: de stip loopt in 20 s over de route en het beeld draait langzaam mee (zonder draaien bij 'minder beweging') */
+let playRaf=0;
+const PLAYI='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>',PAUSEI='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+function play3d(on){const b=$('#r3dPlay'),was=R3.moving;cancelAnimationFrame(playRaf);playRaf=0;R3.moving=!!on;
+ if(!on||!R3.d){R3.moving=false;if(b){b.setAttribute('aria-pressed','false');b.innerHTML=PLAYI+'Afspelen'}if(was&&R3.d)draw3d();return}
+ const D=R3.d,n=D.pts.length-1;if(R3.pos>=n)R3.pos=0;
+ const p0=R3.pos,a0=R3.ang,dur=20000*(n-p0)/n,still=matchMedia('(prefers-reduced-motion: reduce)').matches;let t0=null,last=0;
+ b.setAttribute('aria-pressed','true');b.innerHTML=PAUSEI+'Pauze';
+ const step=ts=>{if(!$('#r3d')||R3.d!==D){playRaf=0;return}if(t0==null)t0=ts;const u=Math.min(1,(ts-t0)/dur);
+  R3.pos=Math.round(p0+(n-p0)*u);if(!still)R3.ang=a0+(ts-t0)*0.009;$('#r3dpos').value=R3.pos;draw3d();
+  if(ts-last>150){last=ts;map&&map.setCursor(D.pts[R3.pos].b.ll)}
+  if(u<1)playRaf=requestAnimationFrame(step);else play3d(false)};
+ playRaf=requestAnimationFrame(step)}
+/* 3D-print: STL (binair) van de wand zoals je hem nu ziet (hoogte en uitrekken), 15 cm breed, wand 2 mm, op een voet van 3 mm */
+// 5×7-letters voor de tekst op de 3D-print: per rij 5 bits, links = hoogste bit
+const FONT5={'0':[14,17,19,21,25,17,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,2,4,8,31],'3':[31,2,4,2,1,17,14],'4':[2,6,10,18,31,2,2],'5':[31,16,30,1,1,17,14],
+ '6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,2,12],'-':[0,0,0,31,0,0,0],',':[0,0,0,0,12,4,8],':':[0,12,12,0,12,12,0],
+ 'K':[17,18,20,24,20,18,17],'M':[17,27,21,21,17,17,17],' ':[0,0,0,0,0,0,0]};
+/* ---------- 3D-beeld als PNG: kaarttegels inpakken (OSM staat dat toe), kleuren vastzetten, op een canvas tekenen ---------- */
+async function png3d(){const sv=$('#r3d svg');if(!sv)return null;const cl=sv.cloneNode(true),src=[sv,...sv.querySelectorAll('*')],dst=[cl,...cl.querySelectorAll('*')];
+ const P=['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','fill-opacity','stroke-opacity','font-family','font-size','font-weight','text-anchor','dominant-baseline','paint-order','display','visibility','filter'];
+ src.forEach((el,i)=>{const cs=getComputedStyle(el);dst[i].setAttribute('style',P.map(p=>`${p}:${cs.getPropertyValue(p)}`).join(';'))});
+ cl.querySelectorAll('.hit,[data-tip]').forEach(e=>e.removeAttribute('data-tip'));
+ await Promise.all([...cl.querySelectorAll('image')].map(async im=>{const u=im.getAttribute('href')||im.getAttribute('xlink:href');if(!u||u.startsWith('data:'))return;
+  try{const b=await (await fetch(u,{mode:'cors'})).blob();const du=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});im.setAttribute('href',du)}catch{im.remove()}}));
+ const vb=sv.viewBox.baseVal,W=Math.round(vb.width),H=Math.round(vb.height),bg=getComputedStyle($('.r3d')||document.body).backgroundColor,ink=cv('--muted');
+ const NS='http://www.w3.org/2000/svg',r=document.createElementNS(NS,'rect');[['x',vb.x],['y',vb.y],['width',W],['height',H],['fill',bg]].forEach(([k,v])=>r.setAttribute(k,v));cl.insertBefore(r,cl.firstChild);
+ const t=document.createElementNS(NS,'text');[['x',vb.x+W-8],['y',vb.y+H-8],['text-anchor','end'],['style',`font:12px Inter,system-ui,sans-serif;fill:${ink}`]].forEach(([k,v])=>t.setAttribute(k,v));t.textContent='Kaart © OpenStreetMap-bijdragers';cl.append(t);
+ cl.setAttribute('width',W);cl.setAttribute('height',H);cl.setAttribute('xmlns',NS);
+ const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml'}));
+ try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});const s=2,cn=document.createElement('canvas');cn.width=W*s;cn.height=H*s;
+  const g=cn.getContext('2d');g.scale(s,s);g.drawImage(img,0,0,W,H);const blob=await new Promise(r=>cn.toBlob(r,'image/png'));
+  const a=document.createElement('a'),bu=URL.createObjectURL(blob),{act}=mem[current];a.href=bu;a.download=`route-${(act.local||act.date||'').slice(0,10)||'loop'}-3d.png`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(bu),4000);
+  return {w:W*s,h:H*s,kb:Math.round(blob.size/1024)}}finally{URL.revokeObjectURL(url)}}
+function stl3d(){const D=R3.d;if(!D)return;const {act}=mem[current],ALT=R3.hgt==='alt'&&D.hasAlt,LO=ALT?D.alo:D.lo,HI=ALT?D.ahi:D.hi;
+ const S=75,W=1,HMIN=3,HMAX=40*R3.stretch,BASE=3,M=6,Z0=-BASE/2; // mm; wand zakt half in de voet zodat de slicer ze samenvoegt
+ const val=p=>ALT?p.alt:D.hasHR?p.b.hrv:p.b.sv;
+ const P=[];for(const p of D.pts){const x=p.x*S,y=-p.y*S,q=P[P.length-1];if(q&&Math.hypot(x-q.x,y-q.y)<0.8)continue;const v=val(p);P.push({x,y,z:HMIN+(v==null?0:clamp((v-LO)/(HI-LO),0,1))*HMAX})}
+ if(P.length<2)return;
+ const sn=[];for(let i=0;i<P.length-1;i++){const dx=P[i+1].x-P[i].x,dy=P[i+1].y-P[i].y,l=Math.hypot(dx,dy)||1;sn.push([-dy/l,dx/l])}
+ const L=[],R=[];P.forEach((p,i)=>{const a=sn[Math.max(0,i-1)],b=sn[Math.min(sn.length-1,i)];let nx=a[0]+b[0],ny=a[1]+b[1];const l=Math.hypot(nx,ny);
+  if(l<1e-6){nx=b[0];ny=b[1]}else{nx/=l;ny/=l}const m=Math.min(3,1/Math.max(0.34,nx*b[0]+ny*b[1]));L.push([p.x+nx*W*m,p.y+ny*W*m]);R.push([p.x-nx*W*m,p.y-ny*W*m])});
+ const T=[],tri=(a,b,c)=>T.push([a,b,c]),quad=(a,b,c,d)=>{tri(a,b,c);tri(a,c,d)},v=(q,z)=>[q[0],q[1],z];
+ for(let i=0;i<P.length-1;i++){const z1=P[i].z,z2=P[i+1].z;
+  quad(v(R[i],z1),v(R[i+1],z2),v(L[i+1],z2),v(L[i],z1)); // boven
+  quad(v(R[i],Z0),v(L[i],Z0),v(L[i+1],Z0),v(R[i+1],Z0)); // onder
+  quad(v(R[i],Z0),v(R[i+1],Z0),v(R[i+1],z2),v(R[i],z1)); // rechts
+  quad(v(L[i],Z0),v(L[i],z1),v(L[i+1],z2),v(L[i+1],Z0))} // links
+ const e=P.length-1;quad(v(R[0],Z0),v(R[0],P[0].z),v(L[0],P[0].z),v(L[0],Z0));quad(v(R[e],Z0),v(L[e],Z0),v(L[e],P[e].z),v(R[e],P[e].z));
+ // voet met een strook van 11 mm aan de voorkant voor de tekst (datum, afstand, tijd)
+ const TXT=11,xs=[...L,...R].map(q=>q[0]),ys=[...L,...R].map(q=>q[1]),x0=Math.min(...xs)-M,x1=Math.max(...xs)+M,y0=Math.min(...ys)-M-TXT,y1=Math.max(...ys)+M,zb=-BASE;
+ const c=(x,y,z)=>[x,y,z],box=(x0,y0,x1,y1,zb,zt)=>{quad(c(x0,y0,zt),c(x1,y0,zt),c(x1,y1,zt),c(x0,y1,zt));quad(c(x0,y0,zb),c(x0,y1,zb),c(x1,y1,zb),c(x1,y0,zb));
+  quad(c(x0,y0,zb),c(x1,y0,zb),c(x1,y0,zt),c(x0,y0,zt));quad(c(x1,y0,zb),c(x1,y1,zb),c(x1,y1,zt),c(x1,y0,zt));
+  quad(c(x1,y1,zb),c(x0,y1,zb),c(x0,y1,zt),c(x1,y1,zt));quad(c(x0,y1,zb),c(x0,y0,zb),c(x0,y0,zt),c(x0,y1,zt))};
+ box(x0,y0,x1,y1,zb,0);
+ // tekst als verhoogde blokjes (5×7-pixelletter, 0,8 mm hoog); elk blokje is een eigen dicht volume dat iets overlapt, de slicer voegt ze samen
+ const d=(act.local||act.date||'').slice(0,10).split('-').reverse().map((v,i)=>i<2?String(+v):v).join('-');
+ const txt=`${d}  ${km(mem[current].res.totalD)} KM  ${fmtDur(mem[current].res.moving||0)}`.toUpperCase();
+ const pw=Math.min(1,(x1-x0-8)/(txt.length*6)),tx=x0+(x1-x0-txt.length*6*pw+pw)/2,ty=y0+(TXT+M-7*pw)/2,e2=0.04;
+ [...txt].forEach((ch,ci)=>{const g=FONT5[ch];if(!g)return;g.forEach((row,r)=>{let s=-1;for(let k=0;k<=5;k++){const on=k<5&&row>>(4-k)&1;
+  if(on&&s<0)s=k;if(!on&&s>=0){const xa=tx+(ci*6+s)*pw,xb=tx+(ci*6+k)*pw,yb=ty+(7-r)*pw,ya=yb-pw;box(xa-e2,ya-e2,xb+e2,yb+e2,-0.4,0.8);s=-1}}})});
+ const buf=new ArrayBuffer(84+T.length*50),dv=new DataView(buf);const hd='Loopanalyse route '+(act.local||act.date||'').slice(0,10);for(let i=0;i<hd.length&&i<80;i++)dv.setUint8(i,hd.charCodeAt(i)&127);
+ dv.setUint32(80,T.length,true);let o=84;
+ for(const [a,b,c2] of T){const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],wx=c2[0]-a[0],wy=c2[1]-a[1],wz=c2[2]-a[2];let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;
+  for(const q of [[nx/l,ny/l,nz/l],a,b,c2])for(const x of q){dv.setFloat32(o,x,true);o+=4}dv.setUint16(o,0,true);o+=2}
+ const url=URL.createObjectURL(new Blob([buf],{type:'model/stl'})),el=document.createElement('a');
+ el.href=url;el.download=`route-${(act.local||act.date||'').slice(0,10)||'loop'}-${ALT?'hoogte':D.hasHR?'hartslag':'snelheid'}.stl`;document.body.append(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+ return {tris:T.length,w:Math.round(x1-x0),d:Math.round(y1-y0),h:Math.round(Math.max(...P.map(p=>p.z)))}}
+function kmCard(res,bike){const D=R3.d,B=bike?5:1,rows={};
+ for(const b of res.bins){const k=Math.floor(b.km/B);const r=rows[k]||(rows[k]={t:0,d:0,hr:0,hrt:0});r.t+=b.t;r.d+=b.d;if(b.hrv){r.hr+=b.hrv*b.t;r.hrt+=b.t}}
+ if(D&&D.hasHR)for(const p of D.pts){const r=rows[Math.floor(p.b.km/B)];if(r){r.f=(r.f||0)+p.fat;r.fn=(r.fn||0)+1}}
+ const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b).filter(k=>rows[k].d>B*100);if(ks.length<2)return '';
+ const fat=r=>r.fn?r.f/r.fn:null;
+ return `<section class="soft"><h3>${bike?'Per 5 km':'Kilometers'}</h3><div class="scroll"><table class="kmt"><thead><tr><th>km</th><th>${bike?'snelheid':'tempo'}</th>${res.hasHR?'<th>hartslag</th>':''}${D&&D.hasHR?'<th style="text-align:left">drift</th>':''}</tr></thead><tbody>
+ ${ks.map(k=>{const r=rows[k],v=r.d/r.t,fv=fat(r);return `<tr><td>${(k+1)*B>res.totalD/1000?km(res.totalD):(k+1)*B}</td><td>${spd(v,bike)}</td>${res.hasHR?`<td>${r.hrt?Math.round(r.hr/r.hrt):'–'}</td>`:''}${D&&D.hasHR?`<td style="text-align:left"><i style="width:${Math.max(3,Math.min(60,(fv||0)*7)).toFixed(0)}px;background:var(--f${fv<1?1:fv<2.5?2:fv<4?3:fv<6?4:5})"></i>${fv!=null?fv.toFixed(1).replace('.',','):'–'}%</td>`:''}</tr>`}).join('')}
+ </tbody></table></div><p class="note">Drift = hoeveel meer hartslag je nodig had voor hetzelfde tempo dan aan het begin (gecorrigeerd voor hellingen).</p></section>`}
+
+/* ---------- trend en plan ---------- */
+function renderTrend(){
+ let acts=Object.values(db.acts).filter(a=>a.sport===trendSport).sort((a,b)=>new Date(b.date)-new Date(a.date));
+ const demo=acts.length&&acts.every(a=>a.id.startsWith('demo'));acts=acts.slice(0,10);
+ const bike=trendSport==='bike',woord=bike?'rit':'run',woorden=bike?'ritten':'runs';
+ let h=`<div class="bar"><div class="seg" role="group" aria-label="Sport"><button data-s="run" aria-pressed="${!bike}">🏃 Hardlopen</button><button data-s="bike" aria-pressed="${bike}">🚲 Fietsen</button></div>
+ ${acts.length?`<button id="copy">Kopieer samenvatting voor Claude</button>`:''}</div>`;
+ const recH=recordsPanel(trendSport);
+ if(!acts.length){h+=recH+`<div class="empty">Nog geen ${woorden} geanalyseerd. Open een ${woord} in <b>Activiteiten</b>; daarna verschijnt hier je trend en een verbeterplan.</div>`;$('#main').innerHTML=h;bindTrend();bindRecords(trendSport);return}
+ if(demo)h+=`<p class="note" style="margin-bottom:12px">Dit is gebaseerd op het voorbeeld met nepgegevens. Zodra je een echte ${woord} opent, verdwijnt het voorbeeld.</p>`;
+ // per oorzaak gemiddeld
+ const cats=['stilstand','heuvel','wind','moe','pijn','anders','onverklaard'];
+ const per=acts.map(a=>lossByCat(a.events));const avg={};cats.forEach(c=>avg[c]=per.reduce((s,o)=>s+(o[c]||0),0)/acts.length);
+ const totAvg=Object.values(avg).reduce((a,b)=>a+b,0);
+ // terugkerende stilstandplekken
+ const spots=[];for(const a of acts)for(const e of a.events){if(catOf(e)!=='stilstand'||!e.ll)continue;let s=spots.find(x=>distM(x.ll,e.ll)<40);
+  if(!s){s={ll:e.ll,acts:new Set(),dur:0,n:0,labels:{}};spots.push(s)}s.acts.add(a.id);s.dur+=e.loss;s.n++;if(e.label)s.labels[e.label]=(s.labels[e.label]||0)+1}
+ const rec=spots.filter(s=>s.acts.size>=2).sort((a,b)=>b.dur-a.dur).slice(0,8);
+ const drifts=acts.filter(a=>a.drift!=null).map(a=>a.drift),drift=drifts.length?drifts.reduce((a,b)=>a+b,0)/drifts.length:null;
+ const sf=acts.filter(a=>a.startFast!=null).map(a=>a.startFast),startFast=sf.length?sf.reduce((a,b)=>a+b,0)/sf.length:null;
+ const moeKm=acts.map(a=>a.events.find(e=>catOf(e)==='moe')).filter(Boolean).map(e=>e.km);const moeAt=moeKm.length?median(moeKm):null;
+ const pain=[];acts.forEach(a=>a.events.filter(e=>e.label==='pijn').forEach(e=>pain.push({...e,date:a.local||a.date})));
+ const unlabeled=acts.reduce((s,a)=>s+a.events.filter(e=>!e.label&&e.type!=='marker').length,0);
+ // plan
+ const tips=[];const T=(ic,t,p)=>tips.push(`<div class="tip"><div class="ic">${ic}</div><div><b>${t}</b><p>${p}</p></div></div>`);
+ if(acts.length<3)T('i','Nog weinig gegevens',`Na 3 ${woorden} wordt de trend betrouwbaarder. Label de momenten, dan wordt het plan beter.`);
+ if(avg.stilstand>(bike?90:45)){const s=rec[0];T('S','Minder stilstaan',`Stilstand kost je gemiddeld ${fmtDur(avg.stilstand)} per ${woord}.${s?` De grootste is een plek waar je ${s.acts.size} van de ${acts.length} keer stilstond (gemiddeld ${fmtDur(s.dur/s.n)}); zie de kaart hieronder.`:''} Kies een route met minder kruisingen of een rondje in een park, of plan de drukke kruising aan het begin of eind als warming-up of uitlopen.`)}
+ if(startFast!=null&&startFast>4)T('M','Start rustiger',`Je begint gemiddeld ${startFast.toFixed(0)}% sneller dan je gemiddelde. Houd de eerste ${bike?'5 km':'2 km'} bewust iets in; dan houd je het einde beter vol.`);
+ if((drift!=null&&drift>5)||avg.moe>(bike?60:30))T('M','Uithoudingsvermogen opbouwen',`${drift!=null?`Je hartslag loopt in de tweede helft gemiddeld ${drift.toFixed(0)}% op bij gelijk tempo. `:''}${moeAt!=null?`Je zakt meestal in rond km ${moeAt.toFixed(0)}. `:''}Doe ${bike?'één lange rustige rit per week (praattempo)':'één lange rustige duurloop per week in praattempo'} en maak die elke week hooguit 10% langer.`);
+ if(avg.heuvel>(bike?60:25))T('H','Heuvels trainen',`Hellingen kosten je gemiddeld ${fmtDur(avg.heuvel)} per ${woord}. ${bike?'Rij één keer per week 4 tot 6 klimmetjes van 1 tot 3 minuten in een lichte versnelling met hoge cadans.':'Doe één keer per week 6 tot 8 korte heuvelsprints van 30 tot 45 seconden, rustig terug wandelen of joggen.'}`);
+ if(avg.wind>(bike?45:20))T('W','Slim met de wind',`Tegenwind kost je gemiddeld ${fmtDur(avg.wind)} per ${woord}. Begin bij harde wind tegen de wind in en kom met de wind mee terug${bike?', en maak je klein op de stukken met tegenwind':''}.`);
+ if(pain.length>=2)T('P','Pijn komt terug',`Je labelde ${pain.length} keer pijn (${pain.map(p=>'km '+km(p.km*1000)+(p.note?' – '+esc(p.note):'')).join('; ')}). Bouw rustiger op en neem een extra rustdag. Blijft het terugkomen, laat het dan nakijken door een fysiotherapeut.`);
+ else if(pain.length===1)T('P','Let op de pijn',`Eén keer pijn gelabeld (km ${km(pain[0].km*1000)}${pain[0].note?' – '+esc(pain[0].note):''}). Label het weer als het terugkomt, dan zie je of het een patroon is.`);
+ if(unlabeled>3)T('?','Label de momenten',`Er staan nog ${unlabeled} momenten zonder label. Hoe meer je labelt, hoe beter dit plan klopt.`);
+ if(!bike)T('i','Rustig opbouwen na een pauze','Loop de eerste weken 3 keer per week, met een rustdag ertussen. Verhoog je totale afstand per week met hooguit 10%.');
+ h+=`<div class="kpis"><div class="kpi"><span>${acts.length===1?'Laatste '+woord:`Laatste ${acts.length} ${woorden}`}</span><b>${fmtDur(totAvg)}</b><small>gemiddeld verlies per ${woord}</small></div>
+ ${['stilstand','heuvel','wind','moe','pijn'].filter(c=>avg[c]>0||c!=='pijn'&&c!=='wind').map(c=>`<div class="kpi"><span><span class="badge" style="width:20px;height:20px;font-size:11px;background:var(${CAUSE[c].c})">${CAUSE[c].l}</span>${CAUSE[c].n}</span><b>${fmtDur(avg[c])}</b><small>gemiddeld per ${woord}</small></div>`).join('')}</div>
+ ${recH}
+ <div class="grid"><div><h3 style="margin-bottom:8px">Verbeterplan</h3><div class="plan">${tips.join('')}</div>
+ <div class="panel" style="margin-top:16px"><h3>Verlies per ${woord}</h3><div class="scroll"><table><thead><tr><th>${bike?'Rit':'Run'}</th><th>km</th><th>S</th><th>H</th><th>W</th><th>M</th><th>P</th><th>Totaal</th></tr></thead><tbody>
+ ${acts.map((a,i)=>{const o=per[i];return `<tr><td>${fdate(a.local||a.date)} ${esc(a.name)}</td><td>${km(a.dist)}</td>${['stilstand','heuvel','wind','moe','pijn'].map(c=>`<td>${o[c]?fmtDur(o[c]):'–'}</td>`).join('')}<td><b>${fmtDur(Object.values(o).reduce((x,y)=>x+y,0))}</b></td></tr>`}).join('')}</tbody></table></div>
+ <p class="note">S stilstand · H heuvel · W wind · M vermoeidheid · P pijn. Onverklaard en anders tellen mee in het totaal.</p></div></div>
+ <div class="panel"><h3>Plekken waar je vaker stilstaat</h3>${rec.length?`<div id="tmap"></div><table style="margin-top:10px"><thead><tr><th>Plek</th><th>keer</th><th>gem.</th></tr></thead><tbody>${rec.map((s,i)=>{const lab=Object.entries(s.labels).sort((a,b)=>b[1]-a[1])[0];return `<tr><td>${i+1}. ${lab?lab[0]:'stilstand'}</td><td>${s.acts.size} van ${acts.length}</td><td>${fmtDur(s.dur/s.n)}</td></tr>`}).join('')}</tbody></table>`:`<p class="note">Nog geen plek waar je meer dan één keer stilstond.</p>`}</div></div>`;
+ $('#main').innerHTML=h;bindTrend();bindRecords(trendSport);
+ if(rec.length){const tm=new TileMap($('#tmap'),null);tm.el.style.height='300px';tm.set([],rec.map((s,i)=>({ll:s.ll,key:'s'+i,text:String(i+1),color:cv('--c-stil'),title:`${s.acts.size} keer stil, gemiddeld ${fmtDur(s.dur/s.n)}`})))}
+ $('#copy').onclick=async()=>{const lines=[`Trend ${bike?'fietsen':'hardlopen'}, laatste ${acts.length} ${woorden} (uit mijn Loopanalyse-pagina):`,
+  `- Gemiddeld tijdverlies per ${woord}: ${fmtDur(totAvg)} (stilstand ${fmtDur(avg.stilstand)}, heuvel ${fmtDur(avg.heuvel)}, wind ${fmtDur(avg.wind)}, vermoeidheid ${fmtDur(avg.moe)}, pijn ${fmtDur(avg.pijn)}, onverklaard ${fmtDur(avg.onverklaard+avg.anders)})`,
+  drift!=null?`- Hartslagverloop tweede helft: ${drift.toFixed(0)}%`:null,startFast!=null?`- Start t.o.v. gemiddelde: ${startFast>0?'+':''}${startFast.toFixed(0)}%`:null,moeAt!=null?`- Inzakken meestal rond km ${moeAt.toFixed(0)}`:null,
+  pain.length?`- Pijn gelabeld: ${pain.map(p=>'km '+km(p.km*1000)+(p.note?' ('+p.note+')':'')).join('; ')}`:null,
+  ...acts.map((a,i)=>`- ${new Date(a.local||a.date).toLocaleDateString('nl-NL')}: ${km(a.dist)} km in ${fmtDur(a.moving)} (gem. ${spd(a.dist/a.moving,bike)}), verlies ${fmtDur(Object.values(per[i]).reduce((x,y)=>x+y,0))}`),
+  ...BEST[trendSport].map(([L,name])=>{const r=bestList(trendSport,L)[0];return r?`- Record ${name}: ${fmtDur(r.t)} (${spd(L/r.t,bike)}) op ${new Date(r.a.local||r.a.date).toLocaleDateString('nl-NL')}`:null}),
+  `Maak hiermee een weekschema voor mij.`].filter(Boolean).join('\n');
+  try{await navigator.clipboard.writeText(lines);setStatus('Samenvatting gekopieerd. Plak hem in een gesprek met Claude.')}catch{prompt('Kopieer deze tekst:',lines)}};
+}
+function bindTrend(){document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{trendSport=b.dataset.s;renderTrend()})}
+
+/* ---------- voorbeeld met nepgegevens ---------- */
+const DEMO_ACTS={
+ 'demo-run':{id:'demo-run',name:'Voorbeeld: ochtendloop',sport:'run',date:'2026-12-06T08:05:00Z',local:'2026-12-06T09:05:00',dist:10200,moving:3480},
+ 'demo-bike':{id:'demo-bike',name:'Voorbeeld: middagrit',sport:'bike',date:'2026-12-05T13:10:00Z',local:'2026-12-05T14:10:00',dist:42000,moving:5400}};
+function makeDemo(sport){
+ const bike=sport==='bike',L=bike?42000:10200,base=bike?7.6:2.95,R=L/(2*Math.PI)/1.04,c=[52.0907,5.1214];
+ let rnd=7;const rand=()=>(rnd=(rnd*16807)%2147483647)/2147483647;
+ const s={time:[],distance:[],latlng:[],altitude:[],heartrate:[],velocity_smooth:[],grade_smooth:[],moving:[]};
+ const stopsAt=bike?[[6200,42],[15800,55],[30500,35],[38800,25]]:[[1150,35],[4300,22],[8700,15]];
+ const hills=bike?[[11000,12800,4.5],[12800,14200,-4],[26000,27400,3.5],[27400,28600,-3.5]]:[[2300,2700,4.2],[2700,3100,-4]];
+ const wind={speed:bike?26:14,dir:240};
+ const pos=d=>{const a=d/R,r=R*(1+0.06*Math.sin(3*a));return[c[0]+r*Math.cos(a)/111320,c[1]+r*Math.sin(a)/(111320*Math.cos(c[0]*Math.PI/180))]};
+ let t=0,d=0,alt=4,hr=bike?118:128,si=0;const lapAt=bike?null:7350;let lapIdx=null;
+ const push=(v,g,mv)=>{s.time.push(t);s.distance.push(+d.toFixed(1));s.latlng.push(pos(d));s.altitude.push(+alt.toFixed(1));s.heartrate.push(Math.round(hr));s.velocity_smooth.push(+v.toFixed(2));s.grade_smooth.push(+g.toFixed(1));s.moving.push(mv)};
+ push(0,0,false);
+ while(d<L){
+  if(si<stopsAt.length&&d>=stopsAt[si][0]){for(let k=0;k<stopsAt[si][1];k++){t++;hr=Math.max(bike?105:110,hr-0.6);push(0,0,false)}si++}
+  const h=hills.find(x=>d>=x[0]&&d<x[1]);const g=h?h[2]:0;
+  let v=base*(1+0.03*Math.sin(d/700)+0.02*(rand()-0.5));v/=gapFactor(g,bike);
+  const late=d/L;if(late>0.68)v*=1-0.14*(late-0.68)/0.32;
+  if(!bike&&d>7300&&d<7700)v*=0.82;
+  const p1=pos(d),p2=pos(d+5),hw=wind.speed*0.7*Math.cos((wind.dir-bearing(p1,p2))*Math.PI/180);if(bike&&hw>0)v*=1-0.011*hw;if(!bike&&hw>0)v*=1-0.003*hw;
+  t++;d+=v;alt+=g/100*v;hr+=((bike?140:150)+g*3+(late>0.5?(late-0.5)*30:0)-hr)*0.05;if(!bike&&d>7300&&d<7700)hr-=0.4;
+  push(v,g,true);if(lapAt&&lapIdx==null&&d>=lapAt)lapIdx=s.time.length-1}
+ const laps=lapIdx?[{distance:lapAt,end_index:lapIdx},{distance:L-lapAt,end_index:s.time.length-1}]:null;
+ return {streams:s,laps,wind}}
+
+/* ---------- start ---------- */
+$('#fitIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)};
+render();
+if('serviceWorker' in navigator&&online)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
