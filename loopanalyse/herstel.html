@@ -185,7 +185,7 @@ async function gapi(q){
  return r.json()}
 async function connect(){
  if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Bekijk intussen het voorbeeld.',true);return}
- const code=(prompt('Toegangscode (de LOOP_CODE die je in Netlify hebt gezet):')||'').trim();if(!code)return;
+ const code=(prompt('Toegangscode (LOOP_CODE in Netlify, of de code die je bij het starten van de thuisserver koos):')||'').trim();if(!code)return;
  auth={code:code.trim()};
  try{await gapi('?a=check');save(AUTH,auth);await fetchAll()}catch(e){auth=null;setStatus(e.message,true)}}
 async function fetchAll(){
@@ -488,6 +488,7 @@ function render(){
  $('#bDemo').onclick=()=>{data=demo();render();setStatus('Voorbeeld met nepgegevens. Druk op Ophalen of Koppel Garmin voor je eigen gegevens.')};
  if(!data){$('#hero').innerHTML=`<p class="big">Eerst <em>gegevens</em> nodig.</p><p class="why">${auth?'Druk op <b>Ophalen</b> om HRV, slaap, rusthartslag en je trainingen uit Garmin te laden.':'Koppel Garmin (dezelfde toegangscode als Loopanalyse) of bekijk eerst het voorbeeld.'}</p>`;$('#main').innerHTML='';return}
  const D=data,Z=zonesOf(D),A=assess(D),S=session(A.verdict,Z);
+ if(!D.demo)save('loop-oordeel',{today:D.today,at:D.at,verdict:A.verdict,sig:A.sig.slice(0,4).map(s=>({n:s.n,v:s.v,u:s.u||'',st:s.st})),why:A.why[0]||'',sessie:S.t}); // kort oordeel voor het scherm Vandaag in index.html
  const old=D.today!==iso(new Date());
  const big={hard:'Vandaag mag het <em>hard</em>.',rustig:'Vandaag <em>rustig</em>: zone 2.',rust:'Vandaag <em>rust</em>.'}[A.verdict];
  $('#hero').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px">${D.demo?'<span class="tag">Voorbeeld met nepgegevens</span>':old?`<span class="tag">Gegevens van ${esc(fday(D.today))}: druk op Ophalen</span>`:''}${syncTag(D)}</div>

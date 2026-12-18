@@ -18,7 +18,7 @@
    COLOUR asphalt band #18222c with reflective lime #d4f24a for the main action; speed is diverging blue (sneller) - grey - orange/red (trager);
           causes are categorical and always carry a letter: S stilstand slate, H heuvel brown, W wind teal, M moe purple, P pijn red, ? amber, K jouw rondeknop
    TYPE Outfit 600 + Inter
-   LAYOUT band with title, Garmin/FIT buttons and status; then list, detail or trend. Detail: figures, map + profile on the left, moments on the right (one column on a phone) */
+   LAYOUT band with title, Garmin/FIT buttons and status; then today (start: verdict, last run, week, records), list, detail or trend. Detail: figures, map + profile on the left, moments on the right (one column on a phone) */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0e151c);--ink:light-dark(#17222d,#e9f0f5);--muted:light-dark(#536371,#9db0bf);--line:light-dark(#d9e1e7,#26343f);
 --card:light-dark(#ffffff,#15212b);--soft:light-dark(#f1f5f8,#121c25);--band:#18222c;--bandink:#eef4f8;--lime:#d4f24a;--limeink:#18222c;
@@ -48,6 +48,7 @@ nav.tabs{display:flex;gap:4px;margin-top:14px}
 nav.tabs button{background:transparent;border:0;color:#b8c7d3;border-radius:8px 8px 0 0;min-height:40px}
 nav.tabs .tablink{color:#b8c7d3;text-decoration:none;font:600 15px Inter,sans-serif;padding:0 16px;display:inline-flex;align-items:center;min-height:40px;border-radius:8px 8px 0 0}
 nav.tabs .tablink:hover{color:var(--bandink)}
+@media(max-width:600px){nav.tabs{gap:0}nav.tabs button,nav.tabs .tablink{padding:0 7px;font-size:13px;white-space:nowrap}}
 nav.tabs button[aria-current=page]{background:var(--bg);color:var(--ink)}
 main{padding:20px 0 60px}
 .empty{color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:22px;text-align:center}
@@ -63,6 +64,25 @@ main{padding:20px 0 60px}
 .act .m{font-size:14px;color:var(--muted)}
 .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
 .tag.ok{background:color-mix(in srgb,var(--lime) 55%,transparent);color:var(--limeink)}
+/* vandaag */
+.today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.today .panel{padding:16px}
+.verd{font:600 clamp(24px,3.4vw,32px)/1.15 Outfit,sans-serif;margin:4px 0 10px}
+.sig4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.sig4 div{background:var(--soft);border-radius:10px;padding:8px 4px;text-align:center}
+.sig4 b{display:block;font:600 20px/1.2 Outfit,sans-serif}
+.sig4 span{font-size:12px;color:var(--muted);display:block;line-height:1.3}
+.sig4 .st-good{color:light-dark(#2f7d32,#9fe07a)}.sig4 .st-warn{color:light-dark(#8a5a00,#e0b234)}.sig4 .st-bad{color:var(--red)}
+.wk{display:grid;gap:12px}.wk .row{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;font-size:14px}
+.wk .trk{position:relative;height:10px;border-radius:5px;background:var(--soft);margin-top:5px}
+.wk .trk i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.wk .trk em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px;text-align:center;font-size:12px;color:var(--muted)}
+.days div{border-radius:8px;background:var(--soft);padding:6px 0;min-height:44px}
+.days .nu{outline:2px solid var(--ink);color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:2px 1px 0}
+.recs{display:grid;gap:8px}.recs div{display:flex;gap:10px;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:6px}
+:root{--run:light-dark(#5b7d0a,#d4f24a);--bike:var(--fast2)}
 /* detail */
 .dhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
 .dhead h2{font-size:clamp(22px,3vw,30px)}
@@ -217,9 +237,10 @@ th{color:var(--muted);font-weight:500}
   <div class="hero" id="hero"></div>
   <div id="status" role="status"></div>
   <nav class="tabs" aria-label="Weergave">
+   <button data-view="today">Vandaag</button>
    <button data-view="list">Activiteiten</button>
    <button data-view="trend">Trend en plan</button>
-   <a class="tablink" href="herstel.html">Vandaag: mag ik hard?</a>
+   <a class="tablink" href="herstel.html">Mag ik hard?</a>
   </nav>
  </div>
 </header>
@@ -349,13 +370,13 @@ function analyze(s,laps,sport,wind,known){
 /* ---------- Garmin (via eigen Netlify-functie) ---------- */
 async function gapi(q,raw){
  if(!auth?.code)throw new Error('Nog niet gekoppeld met Garmin.');
- const r=await fetch(API+q,{headers:{'x-loop-code':encodeURIComponent(auth.code)}});
+ const r=await fetch(API+q,{headers:{'x-loop-code':encodeURIComponent(auth.code)}}).catch(()=>{throw new Error('Geen verbinding met de server (offline, of staat de thuisserver uit?).')});
  if(r.status===401){auth=null;localStorage.removeItem(AUTH);render();throw new Error('Toegangscode klopt niet. Druk op "Koppel Garmin".')}
  if(r.status===429)throw new Error('Even te veel verzoeken bij Garmin. Probeer het over een kwartier opnieuw.');
  if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.error||('Garmin-fout '+r.status))}
  return raw?r.arrayBuffer():r.json()}
 async function connect(){
- if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Open intussen een FIT-bestand of het voorbeeld.',true);return} const code=(prompt('Toegangscode (de LOOP_CODE die je in Netlify hebt gezet):')||'').trim();if(!code)return;
+ if(!online){setStatus('Koppelen werkt pas als de pagina online staat (zie leesmij.txt). Open intussen een FIT-bestand of het voorbeeld.',true);return} const code=(prompt('Toegangscode (LOOP_CODE in Netlify, of de code die je bij het starten van de thuisserver koos):')||'').trim();if(!code)return;
  auth={code:code.trim()};
  try{await gapi('?a=check');save(AUTH,auth);setStatus('Gekoppeld met Garmin.');await loadZones();await fetchList()}
  catch(e){auth=null;setStatus(e.message,true)}}
@@ -364,13 +385,20 @@ function disconnect(){
  auth=null;localStorage.removeItem(AUTH);actList=[];save('loop-list',[]);setStatus('Ontkoppeld.');render()}
 const gSport=k=>{k=k||'';if(/treadmill|indoor|virtual/.test(k))return null;return /running/.test(k)?'run':/cycl|biking|bike/.test(k)?'bike':null};
 const gDate=s=>s?s.replace(' ','T')+'Z':null;
-async function fetchList(){
- try{setStatus('Activiteiten ophalen bij Garmin…');
+async function fetchList(auto){
+ auto=auto===true; // knop "Ophalen" geeft een klik mee, dat is geen auto
+ try{setStatus(auto?'Kijken of er een nieuwe run is…':'Activiteiten ophalen bij Garmin…');
   const list=await gapi('?a=list&limit=60');
   actList=(Array.isArray(list)?list:list.results||[]).map(a=>({id:String(a.activityId),name:a.activityName||'Activiteit',sport:gSport(a.activityType?.typeKey),date:gDate(a.startTimeGMT),local:(a.startTimeLocal||'').replace(' ','T'),dist:a.distance||0,moving:a.movingDuration||a.duration||0,elapsed:a.elapsedDuration||a.duration||0,ll:a.startLatitude!=null?[a.startLatitude,a.startLongitude]:null}))
    .filter(a=>a.sport&&a.ll);
   save('loop-list',actList);setStatus(actList.length?`${actList.length} runs en ritten gevonden.`:'Geen runs of ritten met gps gevonden.');
-  view='list';render()}catch(e){setStatus(e.message,true)}}
+  if(!auto){if(view!=='today')view='list';render();return}
+  if((view!=='list'&&view!=='today')||current)return; // je zit al ergens anders in de pagina: niet wegspringen
+  render();
+  // Meteen na het lopen: een run of rit van het afgelopen etmaal die je nog niet bekeken hebt, gaat vanzelf open.
+  const nieuw=[...actList].sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+  if(nieuw&&!db.acts[nieuw.id]&&Date.now()-new Date(nieuw.date)<864e5){setStatus('Nieuwe '+(nieuw.sport==='bike'?'rit':'run')+' gevonden.');await openAct(nieuw.id)}
+ }catch(e){setStatus(e.message,true)}}
 async function loadZones(){try{const z=await gapi('?a=zones');const d=(Array.isArray(z)?z:[]).find(x=>x.sport==='DEFAULT')||z[0];
  if(d&&d.zone1Floor){db.zones=[d.zone1Floor,d.zone2Floor,d.zone3Floor,d.zone4Floor,d.zone5Floor];db.hrMax=d.maxHeartRateUsed||null;save(KEY,db)}}catch{}}
 
@@ -605,8 +633,7 @@ class TileMap{
 }
 
 /* ---------- weergave ---------- */
-let view=load('loop-view','list'),current=null,trendSport='run',map=null;
-if(view==='detail')view='list';
+let view='today',current=null,trendSport='run',map=null; // startscherm is altijd Vandaag
 function render(){
  save('loop-view',view==='detail'?'list':view);
  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',(b.dataset.view===view||(view==='detail'&&b.dataset.view==='list'))?'page':'false'));
@@ -616,9 +643,47 @@ function render(){
  $('#bDemo').onclick=()=>openAct(trendSport==='bike'?'demo-bike':'demo-run');
  const det=view==='detail'&&current&&mem[current];
  $('.top').classList.toggle('detail',!!det);if(!det)$('#hero').innerHTML='';
- if(det)renderDetail();else if(view==='trend')renderTrend();else renderList();
+ if(det)renderDetail();else if(view==='trend')renderTrend();else if(view==='today')renderToday();else renderList();
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+
+/* ---------- vandaag: oordeel (van de herstelpagina), laatste activiteit, week, records ---------- */
+const VERDICT={hard:'Vandaag mag het hard.',rustig:'Vandaag rustig: zone 2.',rust:'Vandaag rust.'},STW={good:'goed',warn:'let op',bad:'slecht',none:'–'};
+const isoDay=d=>d.toLocaleDateString('sv-SE');
+const kmw=m=>(m/1000).toFixed(m>=100000?0:1).replace(".",","); // weektotaal: één decimaal
+const monday=()=>{const x=new Date();x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
+function allActs(){ // Garmin-lijst plus bewaarde analyses (ook FIT-bestanden), zonder voorbeeld en zonder dubbele
+ const items=[...actList];for(const a of Object.values(db.acts))if(!a.id.startsWith('demo')&&!items.some(x=>x.id===a.id||sameAct(x,a)))items.push(a);
+ return items.filter(a=>a.date&&a.dist).sort((a,b)=>new Date(b.date)-new Date(a.date))}
+function renderToday(){
+ const o=load('loop-oordeel',null),acts=allActs(),last=acts[0];let h='<div class="today">';
+ if(garmin){
+  if(o&&o.today===isoDay(new Date()))h+=`<section class="panel"><h3>Mag ik hard?</h3><p class="verd">${esc(VERDICT[o.verdict]||VERDICT.rustig)}</p>
+   <div class="sig4">${(o.sig||[]).map(s=>`<div><b>${esc(s.v)}${s.u==='ms'?' <small>ms</small>':''}</b><span>${esc(s.n)}</span><span class="st-${esc(s.st)}">● ${STW[s.st]||'–'}</span></div>`).join('')}</div>
+   <p class="note">${esc(o.why)}</p><p class="note"><b>Voorstel:</b> ${esc(o.sessie)}. <a href="herstel.html">Waarom en hoe →</a></p></section>`;
+  else h+=`<section class="panel"><h3>Mag ik hard?</h3><p class="note">${auth?'Vandaag nog niet bekeken. De herstelpagina haalt je slaap, HRV en rusthartslag op.':'Koppel Garmin om elke ochtend te zien of je hard mag.'}</p>${auth?'<div class="acts" style="margin-top:10px"><a class="btn" href="herstel.html" style="background:var(--lime);color:var(--limeink);border-color:transparent;text-decoration:none">Kijk of je hard mag</a></div>':''}</section>`}
+ if(last){const d=db.acts[last.id]||Object.values(db.acts).find(x=>sameAct(x,last)),bike=last.sport==='bike',lost=d?d.events.reduce((s,e)=>s+e.loss,0):null;
+  h+=`<section class="panel"><h3>Laatste ${bike?'rit':'run'}</h3><p class="note" style="margin:0">${fdate(last.local||last.date)} · ${esc(last.name)}</p>
+   <div class="kpis" style="margin:12px 0"><div class="kpi"><span>Afstand</span><b>${km(last.dist)} km</b></div><div class="kpi"><span>Tijd</span><b>${fmtDur(last.moving)}</b></div><div class="kpi"><span>${bike?'Snelheid':'Tempo'}</span><b>${last.moving?spd(last.dist/last.moving,bike):'–'}</b></div></div>
+   <p style="margin:0 0 12px">${d?`<span class="tag ok">Geanalyseerd</span> Je liet <b>${fmtDur(lost)}</b> liggen.`:'<span class="tag">Nog niet bekeken</span>'}</p>
+   <button id="tOpen" style="background:var(--lime);color:var(--limeink);border-color:transparent">${d?'Bekijk de analyse':'Analyseer deze '+(bike?'rit':'run')}</button></section>`}
+ else h+=`<section class="panel"><h3>Nog geen runs of ritten</h3><p class="note">${auth?'Druk op <b>Ophalen</b> om ze uit Garmin te laden.':'Open een FIT-bestand of bekijk het voorbeeld.'}</p></section>`;
+ // week: deze week tegen het gemiddelde van de 4 weken ervoor
+ const m0=+monday(),wk=acts.filter(a=>+new Date(a.date)>=m0),prev=acts.filter(a=>{const t=+new Date(a.date);return t>=m0-28*864e5&&t<m0});
+ const row=(sport,label)=>{const a=wk.filter(x=>x.sport===sport),k=a.reduce((s,x)=>s+x.dist,0),avg=prev.filter(x=>x.sport===sport).reduce((s,x)=>s+x.dist,0)/4,max=Math.max(k,avg)*1.15||1;
+  return `<div><div class="row"><span>${label}: <b>${kmw(k)} km</b> · ${a.length}×</span><span style="color:var(--muted)">gemiddeld ${kmw(avg)} km</span></div><div class="trk"><i style="width:${(k/max*100).toFixed(1)}%;background:var(--${sport})"></i>${avg?`<em style="left:${(avg/max*100).toFixed(1)}%" title="gemiddelde"></em>`:''}</div></div>`};
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(m0+i*864e5+43200e3),key=isoDay(d),on=wk.filter(a=>isoDay(new Date(a.date))===key);
+  return `<div class="${key===isoDay(new Date())?'nu':''}">${d.toLocaleDateString('nl-NL',{weekday:'short'}).replace('.','')}<br>${on.map(a=>`<span class="dot" style="background:var(--${a.sport})" title="${esc(a.name)}"></span>`).join('')}</div>`}).join('');
+ h+=`<section class="panel"><h3>Deze week</h3><div class="wk">${row('run','Lopen')}${row('bike','Fietsen')}</div><div class="days">${days}</div><p class="note">Het streepje is je gemiddelde van de 4 weken ervoor.</p></section>`;
+ // records, nieuwe (laatste 7 dagen) bovenaan
+ const rec=[];for(const sport of ['run','bike'])for(const [L,name] of BEST[sport]){const l=bestList(sport,L);if(!l.length)continue;rec.push({sport,name,r:l[0],nw:l.length>1&&Date.now()-new Date(l[0].a.date)<7*864e5})}
+ rec.sort((p,q)=>q.nw-p.nw);
+ h+=`<section class="panel"><h3>Records</h3>${rec.length?`<div class="recs">${rec.slice(0,5).map(x=>`<div><span><span class="dot" style="background:var(--${x.sport})"></span> ${x.sport==='bike'?'Fiets ':''}${x.name}</span><span><b>${fmtDur(x.r.t)}</b> <span style="color:var(--muted);font-size:13px">${fdate(x.r.a.local||x.r.a.date)}</span>${x.nw?' <span class="tag ok">nieuw</span>':''}</span></div>`).join('')}</div>`:'<p class="note">Nog geen beste tijden. Ze komen vanzelf als je runs en ritten opent.</p>'}
+  <div class="acts" style="margin-top:12px"><button id="tTrend">Alle records en trend</button></div></section>`;
+ $('#main').innerHTML=h+'</div>';
+ $('#tOpen')&&($('#tOpen').onclick=()=>openAct(last.id));
+ $('#tTrend').onclick=()=>{view='trend';render()};
+}
 
 function renderList(){
  const items=[...actList];
@@ -1112,6 +1177,7 @@ function makeDemo(sport){
 /* ---------- start ---------- */
 $('#fitIn').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length===1)openFile(fs[0]);else if(fs.length)openFiles(fs)};
 render();
+if(auth&&garmin&&online)fetchList(true); // bij openen meteen kijken of er een nieuwe run is
 if('serviceWorker' in navigator&&online)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
