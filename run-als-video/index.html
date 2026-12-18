@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run als video</title>
+<meta name="claude:search" content="Een hardlooprun die afspeelt als een video: de route tekent zich op een schematische kaart terwijl een stip meeloopt, en een cursor schuift over gestapelde grafieken van hoogte, tempo, hartslag met zones, cadans en staplengte. Kilometertijden en momenten zoals een stoplicht, een brug en wind tegen verschijnen onderweg, met aan het eind een samenvatting van de verloren tijd en de zonetijden. Donker sportdashboard met limoengroen en oranje, afspelen, spoelen en snelheid kiezen. Voorbeeldgegevens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kort, Nederlands, als een loopmaatje dat zegt waar je tijd liet liggen.
+   IDEA: een run als video: kaart, grafieken en cijfers lopen samen mee.
+   COLOUR: bijna zwart, limoengroen #C6F432 = lopen, oranje #FF8A3D = verlies.
+   LAYOUT: kerncijfers boven, grafieken links + kaart rechts, spelerbalk eronder. */
+:root{color-scheme:dark;--bg:#0c0e0b;--pan:#141712;--line:#262b21;--ink:#eef1e8;--mute:#9da592;--lime:#C6F432;--loss:#FF8A3D;--map:#11140f;--z1:#6b7584;--z2:#3fa9f5;--z3:#C6F432;--z4:#ffd23f;--z5:#ff4f5e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big,.tm,.kt,.kn{font-family:"Space Grotesk",Inter,sans-serif}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:.15em 0 .2em;font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:600}
+h3{font-size:16px;margin:18px 0 8px;font-weight:600}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.kick{margin:0;color:var(--mute);font-size:15px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.tag{background:var(--lime);color:#11140c;font-weight:600;border-radius:99px;padding:2px 10px;font-size:14px}
+.note{margin:0;color:var(--mute);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-radius:14px;overflow:hidden;margin-top:22px}
+.stats div{background:var(--pan);padding:14px 16px}
+.stats span{display:block;color:var(--mute);font-size:13px}
+.big{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.stats small{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.play{padding-top:0}
+.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;position:relative}
+.pane{background:var(--pan);border-radius:14px;padding:14px 14px 6px}
+.ro{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
+.ro b{font:600 20px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.ro span{color:var(--mute);font-variant-numeric:tabular-nums}
+.ro .hint{margin-left:auto;font-size:13px}
+#ch{display:block;width:100%;touch-action:pan-y;cursor:ew-resize;user-select:none}
+#ch text{font:13px Inter,sans-serif;fill:var(--mute)}
+#ch .pv{fill:var(--ink);font-weight:600}
+#ch .tk{font-size:13px}
+.right{display:flex;flex-direction:column;gap:16px}
+.mapbox{position:relative;border-radius:14px;overflow:hidden;background:var(--map)}
+#map{display:block;width:100%;height:auto;touch-action:none;cursor:pointer;user-select:none}
+#map text{font-family:Inter,sans-serif}
+.halo{transform-box:fill-box;transform-origin:center;animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{from{transform:scale(.6);opacity:.55}to{transform:scale(1.6);opacity:0}}
+.toast{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);background:rgba(12,14,11,.92);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.toast b{color:var(--loss)}
+.toast.ok b{color:var(--lime)}
+.moments{padding:14px 16px;flex:1;display:flex;flex-direction:column}
+.mo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mo li{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);animation:in .35s ease-out}
+.mo li:first-child{border-top:0}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.mo time{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.mo b{font-weight:600}
+.mo p{grid-column:2/4;margin:0;color:var(--mute);font-size:14px;line-height:1.4}
+.mo em{font-style:normal;font-weight:600;color:var(--loss);font-variant-numeric:tabular-nums}
+.mo .ok em{color:var(--lime)}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--loss);color:var(--loss);font:600 13px "Space Grotesk",sans-serif;margin-right:6px;vertical-align:1px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+.ctl{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:16px;padding:10px 14px;background:rgba(20,23,18,.96);border:1px solid var(--line);border-radius:16px}
+.pp{width:52px;height:52px;border-radius:50%;border:0;background:var(--lime);color:#11140c;display:grid;place-items:center;cursor:pointer;flex:none}
+.pp svg{width:22px;height:22px}
+.tm{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tm span{color:var(--mute);font-weight:500}
+.scrub{position:relative;flex:1 1 240px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--lime) var(--p,0%),#2e3428 var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);margin-top:-6px;border:0}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#2e3428}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--lime)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:0}
+.ticks{position:absolute;left:9px;right:9px;top:30px;height:4px;pointer-events:none}
+.ticks i{position:absolute;top:0;height:4px;min-width:4px;border-radius:2px;background:var(--loss)}
+.seg{display:flex;background:#0e100c;border-radius:12px;padding:3px;gap:2px}
+.seg button{min-width:44px;height:40px;border:0;border-radius:9px;background:none;color:var(--mute);font:600 15px "Space Grotesk",sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:#2a3024;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
+.card{background:var(--pan);border-radius:14px;padding:18px 18px 14px}
+.km{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.km li{display:grid;grid-template-columns:3.4em 3.4em minmax(0,1fr) 4.6em;gap:10px;align-items:center;min-height:30px;font-variant-numeric:tabular-nums}
+.kn{color:var(--mute);font-size:15px}
+.kt{font-weight:600;font-size:17px}
+.kb{display:flex;height:12px;background:#1d2119;border-radius:6px;overflow:hidden}
+.kb i{display:block;height:100%;background:#58614f;transition:width .2s}
+.kb i.l{background:var(--loss)}
+.km li.best .kb i:first-child{background:var(--lime)}
+.km li.now .kt{color:var(--mute)}
+.kh{color:var(--mute);font-size:14px;text-align:right}
+.km li.todo{opacity:.35}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:10px 8px 10px 0;border-bottom:1px solid var(--line);font-size:15px;vertical-align:top}
+td.l{color:var(--loss);font-weight:600}
+.scroll{overflow-x:auto}
+.sum{position:absolute;inset:0;display:grid;place-items:start center;padding-top:clamp(16px,4vw,48px)!important;background:rgba(8,10,7,.72);border-radius:14px;z-index:4;padding:16px}
+.sum[hidden]{display:none}
+.sum .card{width:min(520px,100%);max-height:100%;overflow:auto;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sum h2{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:6px 0 14px}
+.rows{display:grid;gap:6px}
+.rw{display:grid;grid-template-columns:6.6em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:15px;font-variant-numeric:tabular-nums}
+.rw span:last-child{text-align:right;font-weight:600}
+.rw div{height:10px;border-radius:5px;background:#1d2119;overflow:hidden}
+.rw div i{display:block;height:100%;background:var(--loss)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.two div{background:#0f120d;border-radius:12px;padding:10px 12px}
+.two span{display:block;color:var(--mute);font-size:13px}
+.two b{font:600 22px "Space Grotesk",sans-serif}
+.two .g{color:var(--lime)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btns button{height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#1d2119;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.btns .pri{background:var(--lime);color:#11140c;border-color:var(--lime)}
+@media(max-width:860px){
+  .stage{grid-template-columns:minmax(0,1fr)}
+  .right{display:contents}
+  .mapbox{order:1}.chart{order:2}.moments{order:3}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .ro .hint{margin-left:0;flex-basis:100%}
+}
+@media(max-width:600px){
+  .ctl{gap:2px 8px;padding:6px 10px 2px}
+  .pp{width:44px;height:44px}.pp svg{width:18px;height:18px}
+  .tm{font-size:15px}
+  .seg{margin-left:auto;padding:2px}
+  .seg button{min-width:36px;height:36px;font-size:14px}
+  .scrub{order:5;flex-basis:100%}
+  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
+}
+@media(prefers-reduced-motion:reduce){.halo{animation:none;opacity:.25}.toast,.kb i{transition:none}.mo li{animation:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <p class="kick"><span class="tag">Hardlooprun</span> zondag 13 december 2026 · 08:12 · sporthorloge</p>
+    <h1>Zondagse duurloop langs het kanaal</h1>
+    <p class="note">Voorbeeldgegevens: een verzonnen run op een schematische ondergrond.</p>
+    <div class="stats">
+      <div><span>Afstand</span><b class="big" id="sD">0,00 km</b><small id="sD2">gem. –</small></div>
+      <div><span>Tijd</span><b class="big" id="sT">0:00</b><small id="sT2">bewegend 0:00</small></div>
+      <div><span>Klimmen</span><b class="big" id="sC">0 m</b><small id="sC2">hoogste punt –</small></div>
+      <div><span>Hartslag</span><b class="big" id="sH">–</b><small id="sH2">max –</small></div>
+      <div><span>Cadans</span><b class="big" id="sK">–</b><small id="sK2">staplengte –</small></div>
+      <div><span>Belasting</span><b class="big" id="sL">0</b><small id="sL2">TRIMP</small></div>
+    </div>
+  </div>
+</header>
+
+<section class="band play">
+  <div class="wrap">
+    <div class="stage" id="stage">
+      <div class="pane chart">
+        <div class="ro"><b id="roT">0:00</b><span id="roD">0,00 km</span><span class="hint">Sleep over de grafiek of de route om te spoelen</span></div>
+        <svg id="ch" role="img" aria-label="Gestapelde grafieken van hoogte, tempo, hartslag met zones, cadans en staplengte over de tijd"></svg>
+      </div>
+      <div class="right">
+        <div class="mapbox">
+          <svg id="map" viewBox="100 80 900 580" role="img" aria-label="Schematische route met start en finish, het kanaal en de genummerde momenten"></svg>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+        <div class="pane moments">
+          <h2>Momenten</h2>
+          <ul class="mo" id="mo"></ul>
+          <p class="sub" id="moWait">Verschijnen onderweg, op het moment dat ze gebeuren.</p>
+        </div>
+      </div>
+      <div class="sum" id="sum" hidden>
+        <div class="card" role="dialog" aria-labelledby="sumH">
+          <p class="kick" id="sumK"></p>
+          <h2 id="sumH"></h2>
+          <div class="rows" id="sumL"></div>
+          <div class="two">
+            <div><span>Beste kilometer</span><b class="g" id="sumB"></b></div>
+            <div><span>Zonder verlies</span><b id="sumZ"></b></div>
+          </div>
+          <h3>Tijd per hartslagzone</h3>
+          <div class="rows" id="sumZn"></div>
+          <div class="btns"><button class="pri" id="again" type="button">Opnieuw afspelen</button><button id="close" type="button">Sluiten</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="ctl">
+      <button class="pp" id="pp" type="button" aria-label="Afspelen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppI" d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button>
+      <span class="tm" id="tm">0:00 <span>/ 0:00</span></span>
+      <div class="scrub"><input type="range" id="rg" min="0" max="100" step="1" value="0" aria-label="Spoelen door de run"><div class="ticks" id="ticks"></div></div>
+      <div class="seg" role="group" aria-label="Afspeelsnelheid">
+        <button type="button" data-s="1" aria-pressed="false">1×</button>
+        <button type="button" data-s="4" aria-pressed="false">4×</button>
+        <button type="button" data-s="16" aria-pressed="false">16×</button>
+        <button type="button" data-s="64" aria-pressed="true">64×</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap grid2">
+    <div class="card">
+      <h2>Kilometertijden</h2>
+      <p class="sub">Balk vanaf 4:00 per km; het oranje stuk is verloren tijd.</p>
+      <ol class="km" id="km"></ol>
+    </div>
+    <div class="card">
+      <h2>Waar het zwaar was</h2>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Stuk</th><th>Lengte</th><th>Stijging</th><th>Tempo</th><th>Hartslag gem. / piek</th><th>Verlies</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fx=(v,n=0)=>v.toFixed(n).replace('.',',');
+const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const NS='http://www.w3.org/2000/svg';
+
+/* ---------- verzonnen route (schematisch) ---------- */
+const TOTAL=8000, BASE=1000/300, STAND=15, WIND=.975, HRMAX=190, HRREST=55;
+const P=[[220,560],[160,430],[190,300],[290,200],[420,150],[560,170],[680,140],[800,200],[850,320],[820,440],[720,520],[600,560],[470,590],[340,600]];
+const cr=(a,b,c,e,t)=>[0,1].map(i=>.5*(2*b[i]+(-a[i]+c[i])*t+(2*a[i]-5*b[i]+4*c[i]-e[i])*t*t+(-a[i]+3*b[i]-3*c[i]+e[i])*t*t*t));
+const dense=[];const n=P.length;
+for(let i=0;i<n;i++)for(let k=0;k<40;k++)dense.push(cr(P[(i-1+n)%n],P[i],P[(i+1)%n],P[(i+2)%n],k/40));
+dense.push(dense[0].slice());
+const acc=[0];
+for(let i=1;i<dense.length;i++)acc.push(acc[i-1]+Math.hypot(dense[i][0]-dense[i-1][0],dense[i][1]-dense[i-1][1]));
+const U=acc[acc.length-1], MPU=TOTAL/U;
+const at=d=>{const u=Math.min(U,Math.max(0,d/MPU));let lo=0,hi=acc.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(acc[m]<=u)lo=m;else hi=m}const f=(u-acc[lo])/((acc[hi]-acc[lo])||1);return[dense[lo][0]+(dense[hi][0]-dense[lo][0])*f,dense[lo][1]+(dense[hi][1]-dense[lo][1])*f]};
+
+/* brug = waar de route het kanaal (y 380, rechts) kruist; wind tegen = eerste lange stuk naar het westen daarna */
+let dB=4300;
+for(let d=0;d<TOTAL;d+=2){const a=at(d),b=at(d+2);if(a[0]>600&&(a[1]-380)*(b[1]-380)<=0){dB=d;break}}
+let w0=0,w1=0;
+for(let d=dB+250;d<TOTAL-500;d+=10){const a=at(d),b=at(d+10),hx=(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[1]-a[1])||1);if(!w0&&hx<-.8)w0=d;else if(w0&&(hx>-.6||d-w0>1100)){w1=d;break}}
+if(!w0){w0=5600;w1=6500}
+if(!w1)w1=w0+900;
+w1=Math.min(w1,TOTAL-420);
+const dS=1620;
+
+const elev=d=>3.2+1.1*Math.sin(d/640)+.7*Math.sin(d/230+1)+(Math.abs(d-dB)<140?4.5*(1+Math.cos(Math.PI*(d-dB)/140)):0);
+const grade=d=>(elev(d+4)-elev(d-4))/8;
+const gf=d=>{const g=grade(d);return g>0?1-2.8*g:1-1.2*g};
+const vBase=d=>{let f=1+.012*Math.sin(d/37)+.008*Math.sin(d/91+2)+.006*Math.sin(d/13+.5);if(d<900)f*=.93+.07*d/900;if(d>TOTAL-400)f*=1+.2*Math.min(1,(d-(TOTAL-400))/60);return BASE*f};
+const SEG=[{id:'stop',d0:dS-12,d1:dS+15},{id:'brug',d0:dB-150,d1:dB+150},{id:'wind',d0:w0,d1:w1}];
+
+/* ---------- simulatie per seconde ---------- */
+const S={d:[],v:[],e:[],hr:[],cad:[],st:[],pace:[],loss:[],seg:[]};
+{
+  let d=0,t=0,hr=96,left=STAND;
+  for(;;){
+    const vb=vBase(d),g=gf(d),inB=Math.abs(d-dB)<150,inW=d>=w0&&d<w1;
+    let v=vb*g*(inW?WIND:1);const vNo=vb*(inB?1:g);
+    if(d>=dS-12&&d<dS)v*=Math.max(.4,(dS-d)/12);
+    else if(d>=dS&&d<dS+15){if(left>0){v=0;left--}else v*=Math.min(1,.5+.5*(d-dS)/15)}
+    const mv=v>.3,eff=v/BASE;
+    const tgt=mv?92+52*eff**1.4+140*Math.max(0,grade(d))+t/60*.28:108;
+    hr+=(tgt-hr)/(tgt>hr?20:32);
+    const cad=mv?168+30*(eff-1)+1.1*Math.sin(t*.7)+.7*Math.sin(t*1.9):null;
+    const seg=SEG.find(s=>d>=s.d0&&d<s.d1);
+    S.d.push(d);S.v.push(v);S.e.push(elev(d));S.hr.push(hr+.8*Math.sin(t*.9)+.5*Math.sin(t*2.3));
+    S.cad.push(cad);S.st.push(mv?v/(cad/60):null);S.pace.push(mv?1000/v:null);
+    S.loss.push(seg?1-v/vNo:0);S.seg.push(seg?seg.id:'');
+    if(d>=TOTAL)break;
+    d=Math.min(TOTAL,d+v);t++;
+  }
+}
+const T=S.d.length-1;
+const ZB=[114,133,152,171], zoneOf=h=>ZB.filter(b=>h>=b).length;
+
+/* cumulatieven voor de live cijfers */
+const C={emax:[S.e[0]],climb:[0],mov:[0],hr:[S.hr[0]],max:[S.hr[0]],cad:[0],cn:[0],st:[0],trimp:[0]};
+for(let i=1;i<=T;i++){
+  const de=S.e[i]-S.e[i-1],mv=S.v[i-1]>.3,hrr=(S.hr[i]-HRREST)/(HRMAX-HRREST);
+  C.emax.push(Math.max(C.emax[i-1],S.e[i]));C.climb.push(C.climb[i-1]+Math.max(0,de));C.mov.push(C.mov[i-1]+(mv?1:0));
+  C.hr.push(C.hr[i-1]+S.hr[i]);C.max.push(Math.max(C.max[i-1],S.hr[i]));
+  C.cad.push(C.cad[i-1]+(S.cad[i]||0));C.cn.push(C.cn[i-1]+(S.cad[i]?1:0));C.st.push(C.st[i-1]+(S.st[i]||0));
+  C.trimp.push(C.trimp[i-1]+hrr*.64*Math.exp(1.92*hrr)/60);
+}
+const tAt=dd=>{for(let i=1;i<=T;i++)if(S.d[i]>=dd)return i-1+(dd-S.d[i-1])/((S.d[i]-S.d[i-1])||1);return T};
+const iAt=dd=>{for(let i=0;i<=T;i++)if(S.d[i]>=dd)return i;return T};
+const range=(a,b)=>{let hs=0,hm=0,up=0,l=0,c=0;for(let i=a;i<=b;i++){hs+=S.hr[i];hm=Math.max(hm,S.hr[i]);if(i>a)up+=Math.max(0,S.e[i]-S.e[i-1]);c++}return{hr:hs/c,max:hm,up}};
+
+/* kilometers */
+const KM=[];
+{let prev=0;for(let k=1;k*1000<=TOTAL;k++){const tk=tAt(k*1000);let l=0,hs=0,c=0;for(let i=0;i<=T;i++)if(S.d[i]>=(k-1)*1000&&S.d[i]<k*1000){l+=S.loss[i];hs+=S.hr[i];c++}KM.push({k,t0:prev,t1:tk,s:tk-prev,loss:Math.max(0,l),hr:hs/c});prev=tk}}
+const best=KM.reduce((a,b)=>b.s<a.s?b:a);
+const maxS=Math.max(...KM.map(k=>k.s));
+
+/* momenten */
+const lossOf=id=>Math.round(S.loss.reduce((a,l,i)=>a+(S.seg[i]===id?l:0),0));
+const mk=(id,n,name,d0,d1,extra)=>{const i0=iAt(d0),i1=iAt(d1),r=range(i0,i1);return Object.assign({id,n,name,d0,d1,t0:i0,t1:i1,r,loss:lossOf(id)},extra)};
+const eStop=mk('stop',1,'Stoplicht',dS-12,dS+15,{txt:`${STAND} s stilgestaan bij rood, daarna weer op gang komen.`,mark:dS});
+const eBrug=mk('brug',2,'Brug',dB-150,dB+150,{mark:dB});
+eBrug.txt=`${fx(eBrug.r.up,0)} m omhoog over het kanaal en weer af.`;
+const eWind=mk('wind',3,'Wind tegen',w0,w1,{mark:(w0+w1)/2,txt:`${fx((w1-w0)/1000,1).replace(',0','')} km recht tegen de westenwind in (22 km/u).`});
+const eSpr=mk('sprint',4,'Eindsprint',TOTAL-400,TOTAL,{mark:TOTAL-400,loss:null});
+eSpr.t1=T;eSpr.txt=`Laatste 400 m in ${mmss((T-eSpr.t0)/.4)} /km, piek ${Math.round(eSpr.r.max)} bpm.`;
+const LOSS=[eStop,eBrug,eWind];
+const totLoss=LOSS.reduce((a,e)=>a+e.loss,0);
+const z4i=S.hr.findIndex(h=>h>=ZB[2]);
+const MOM=[...LOSS,eSpr,
+  {id:'best',name:'Snelste kilometer',t1:Math.ceil(best.t1),ok:1,txt:`Km ${best.k} in ${mmss(best.s)}.`},
+  ...(z4i>0?[{id:'z4',name:'Zone 4 bereikt',t1:z4i,ok:1,txt:`Hartslag boven ${ZB[2]} bpm: vanaf hier is het tempowerk.`}]:[])
+].sort((a,b)=>a.t1-b.t1);
+
+/* ---------- kaart ---------- */
+const map=$('map');
+const pth=(a,b,step=8)=>{let s='';for(let d=a;d<=b;d+=step){const p=at(d);s+=(s?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}const p=at(b);return s+'L'+p[0].toFixed(1)+' '+p[1].toFixed(1)};
+const full=pth(0,TOTAL);
+const st0=at(0),sb=500/MPU;
+let arrows='';
+[[260,690-560],[520,250],[720,300],[330,450],[560,430],[900,560]].forEach(([x,y])=>{arrows+=`<path d="M${x-26} ${y}h46m-12-9l12 9-12 9" fill="none" stroke="#ffffff1c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`});
+map.innerHTML=`
+<defs><pattern id="dots" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#ffffff12"/></pattern></defs>
+<rect x="100" y="80" width="900" height="580" fill="var(--map)"/>
+<rect x="100" y="80" width="900" height="580" fill="url(#dots)"/>
+<ellipse cx="300" cy="300" rx="70" ry="46" fill="#172113"/><ellipse cx="560" cy="460" rx="95" ry="52" fill="#172113"/><ellipse cx="930" cy="190" rx="60" ry="70" fill="#172113"/>
+${arrows}
+<path d="M1010 352H660a28 28 0 0 0 0 56H1010z" fill="#15303d"/>
+<path d="M1010 352H660a28 28 0 0 0 0 56H1010" fill="none" stroke="#23485a" stroke-width="2"/>
+<text x="975" y="387" text-anchor="end" font-size="26" fill="#4f8299">kanaal</text>
+<path d="${full}" fill="none" stroke="#2c3326" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="mPl" d="${full}" pathLength="${TOTAL}" stroke-dasharray="${TOTAL} ${TOTAL}" stroke-dashoffset="${TOTAL}" fill="none" stroke="var(--lime)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+${LOSS.map(e=>`<path id="mL_${e.id}" d="${pth(e.d0,e.d1,4)}" pathLength="${Math.round(e.d1-e.d0)}" stroke-dasharray="${Math.round(e.d1-e.d0)} ${Math.round(e.d1-e.d0)}" stroke-dashoffset="${Math.round(e.d1-e.d0)}" fill="none" stroke="var(--loss)" stroke-width="10" stroke-linecap="round"/>`).join('')}
+<g transform="translate(${st0[0].toFixed(1)} ${st0[1].toFixed(1)})"><circle r="17" fill="var(--ink)"/><path d="M-6 -9v18M-6 -9h12l-3 4 3 4h-12" fill="none" stroke="#11140c" stroke-width="2.6" stroke-linejoin="round"/><text x="26" y="-22" font-size="26" font-weight="600" fill="var(--ink)">Start · finish</text></g>
+${[...LOSS,eSpr].map(e=>{const p=at(e.mark);const c=e.id==='sprint'?'var(--lime)':'var(--loss)';return `<g id="mM_${e.id}" opacity="0" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="21" fill="#0c0e0b" stroke="${c}" stroke-width="4"/><text y="9" text-anchor="middle" font-size="25" font-weight="700" fill="${c}">${e.n}</text></g>`}).join('')}
+<g id="mDot"><circle class="halo" r="26" fill="var(--lime)"/><circle r="12" fill="var(--lime)" stroke="#0c0e0b" stroke-width="4"/></g>
+<g transform="translate(130 628)"><path d="M0 0h${sb.toFixed(1)}M0 -7v14M${sb.toFixed(1)} -7v14" stroke="var(--mute)" stroke-width="3"/><text x="${(sb+12).toFixed(1)}" y="9" font-size="25" fill="var(--mute)">500 m</text></g>
+<g transform="translate(962 122)"><path d="M0 -26l13 30-13-7-13 7z" fill="var(--ink)"/><text y="34" text-anchor="middle" font-size="22" font-weight="600" fill="var(--mute)">N</text></g>`;
+const mPl=$('mPl'),mDot=$('mDot');
+
+/* ---------- grafieken ---------- */
+const ch=$('ch');
+const maxE=Math.max(...S.e);
+const PN=[
+  {k:'e',n:'Hoogte',f:v=>fx(v,1)+' m',h:62,lo:0,hi:Math.ceil(maxE+2),col:'#a8b59a',area:1},
+  {k:'pace',n:'Tempo',f:v=>v?mmss(v)+' /km':'stil',h:86,lo:420,hi:250,col:'var(--lime)',ref:[300,'doel 5:00']},
+  {k:'hr',n:'Hartslag',f:v=>Math.round(v)+' bpm',h:96,lo:90,hi:190,col:'var(--ink)',zones:1,ref:[168,'drempel 168']},
+  {k:'cad',n:'Cadans',f:v=>v?Math.round(v)+' spm':'–',h:60,lo:140,hi:196,col:'#7fd4ff'},
+  {k:'st',n:'Staplengte',f:v=>v?fx(v,2)+' m':'–',h:60,lo:.7,hi:1.45,col:'#c9a8ff'}
+];
+let W=0,X=t=>0,H=0;
+const LAB=22,GAP=10,AXH=24,RP=34;
+function draw(){
+  const w=ch.clientWidth;if(!w||w===W)return;W=w;
+  X=t=>t/T*(W-RP);
+  const step=Math.max(1,Math.floor(T/(W*1.6)));
+  let y=0,ghost='',bright='',back='',labs='';
+  PN.forEach((p,pi)=>{
+    const y0=y+LAB,h=p.h,mn=Math.min(p.lo,p.hi),mx=Math.max(p.lo,p.hi);
+    const Y=v=>y0+h*(1-(Math.min(mx,Math.max(mn,v))-p.lo)/(p.hi-p.lo));
+    p.Y=Y;
+    let d='',pen=false;
+    for(let i=0;i<=T;i+=step){
+      let v=S[p.k][i];
+      if(p.k==='pace'&&v==null){for(let j=i;j<Math.min(T,i+step);j++)if(S[p.k][j]==null)v=null;}
+      if(v==null&&p.k!=='pace'){pen=false;continue}
+      d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v==null?p.lo:v).toFixed(1);pen=true;
+    }
+    if(p.zones){const cs=['--z1','--z2','--z3','--z4','--z5'],bs=[p.lo,...ZB,p.hi];
+      for(let z=0;z<5;z++){back+=`<rect x="0" y="${Y(bs[z+1]).toFixed(1)}" width="${(W-RP).toFixed(1)}" height="${(Y(bs[z])-Y(bs[z+1])).toFixed(1)}" fill="var(${cs[z]})" opacity=".09"/><text x="${W-RP+6}" y="${((Y(bs[z])+Y(bs[z+1]))/2+5).toFixed(1)}" class="tk" style="fill:var(${cs[z]})">Z${z+1}</text>`}}
+    else back+=`<line x1="0" x2="${W-RP}" y1="${y0+h}" y2="${y0+h}" stroke="#2a3024"/>`;
+    if(p.ref)back+=`<line x1="0" x2="${W-RP}" y1="${Y(p.ref[0]).toFixed(1)}" y2="${Y(p.ref[0]).toFixed(1)}" stroke="#9da592" stroke-dasharray="4 5" opacity=".7"/><text x="${W-RP-4}" y="${(Y(p.ref[0])-5).toFixed(1)}" text-anchor="end">${p.ref[1]}</text>`;
+    if(p.area){const a=d+`L${X(T).toFixed(1)} ${y0+h}L0 ${y0+h}Z`;ghost+=`<path d="${a}" fill="${p.col}" opacity=".08"/>`;bright+=`<path d="${a}" fill="${p.col}" opacity=".22"/>`}
+    ghost+=`<path d="${d}" fill="none" stroke="${p.col}" stroke-width="1.6" opacity=".22" stroke-linejoin="round"/>`;
+    bright+=`<path d="${d}" fill="none" stroke="${p.col}" stroke-width="2" stroke-linejoin="round"/>`;
+    labs+=`<text x="0" y="${y0-7}">${p.n}<tspan dx="8" class="pv" id="pv${pi}">–</tspan></text><circle id="cd${pi}" r="4.5" fill="${p.col}" stroke="#141712" stroke-width="2"/>`;
+    y=y0+h+GAP;
+  });
+  const bot=y-GAP;H=bot+AXH;
+  let shade='';
+  LOSS.forEach(e=>{const a=X(e.t0),b=X(e.t1);shade+=`<rect x="${a.toFixed(1)}" y="${LAB}" width="${Math.max(3,b-a).toFixed(1)}" height="${bot-LAB}" fill="var(--loss)" opacity=".16"/><text x="${((a+b)/2).toFixed(1)}" y="${bot+18}" text-anchor="middle" style="fill:var(--loss);font-weight:700">${e.n}</text>`});
+  let ax='';const every=W<520?600:300;
+  for(let s=every;s<T;s+=every)if(!LOSS.some(e=>Math.abs(X(s)-X((e.t0+e.t1)/2))<30))ax+=`<text x="${X(s).toFixed(1)}" y="${bot+18}" text-anchor="middle" class="tk">${mmss(s)}</text><line x1="${X(s).toFixed(1)}" x2="${X(s).toFixed(1)}" y1="${LAB}" y2="${bot}" stroke="#ffffff08"/>`;
+  ch.setAttribute('viewBox',`0 0 ${W} ${H}`);ch.setAttribute('height',H);
+  ch.innerHTML=`<defs><clipPath id="clp"><rect id="clr" x="-2" y="0" width="0" height="${H}"/></clipPath></defs>${back}${ax}<g>${ghost}</g><g clip-path="url(#clp)">${shade}${bright}</g><line id="cur" x1="0" x2="0" y1="${LAB-4}" y2="${bot}" stroke="var(--ink)" stroke-width="1.5"/>${labs}`;
+  paint();
+}
+
+/* ---------- vaste delen: km-lijst, tabel, samenvatting, spoelbalk ---------- */
+$('km').innerHTML=KM.map(k=>`<li id="k${k.k}" class="todo${k===best?' best':''}"><span class="kn">km ${k.k}</span><span class="kt">–</span><span class="kb"><i style="width:0"></i><i class="l" style="width:0"></i></span><span class="kh"></span></li>`).join('');
+const kmW=s=>Math.max(0,(s-240)/(maxS-240)*100);
+const tr=e=>{const len=e.d1-e.d0,tt=e.t1-e.t0;return `<tr><td><span class="num"${e.id==='sprint'?' style="border-color:var(--lime);color:var(--lime)"':''}>${e.n}</span>${e.name}</td><td>${Math.round(len)} m</td><td>${fx(e.r.up,0)} m</td><td>${mmss(tt/len*1000)} /km</td><td>${Math.round(e.r.hr)} / ${Math.round(e.r.max)} bpm</td><td class="l">${e.loss==null?'–':e.loss+' s'}</td></tr>`};
+$('tb').innerHTML=[...LOSS,eSpr].map(tr).join('');
+$('ticks').innerHTML=LOSS.map(e=>`<i style="left:${(e.t0/T*100).toFixed(2)}%;width:${((e.t1-e.t0)/T*100).toFixed(2)}%"></i>`).join('');
+$('sumK').textContent=`Finish · ${fx(TOTAL/1000,2)} km in ${mmss(T)}`;
+$('sumH').textContent=`Je liet ${totLoss} s liggen`;
+const lmax=Math.max(...LOSS.map(e=>e.loss));
+$('sumL').innerHTML=LOSS.map(e=>`<div class="rw"><span>${e.name}</span><div><i style="width:${(e.loss/lmax*100).toFixed(1)}%"></i></div><span>${e.loss} s</span></div>`).join('');
+$('sumB').textContent=`km ${best.k} · ${mmss(best.s)}`;
+$('sumZ').textContent=mmss(T-totLoss);
+{const zt=[0,0,0,0,0];S.hr.forEach(h=>zt[zoneOf(h)]++);const zm=Math.max(...zt),bs=[0,...ZB,HRMAX];
+$('sumZn').innerHTML=zt.map((s,z)=>`<div class="rw"><span>Z${z+1} <small style="color:var(--mute)">${z?bs[z]:'<'+ZB[0]}${z&&z<4?'–'+bs[z+1]:z===4?'+':''}</small></span><div><i style="width:${(s/zm*100).toFixed(1)}%;background:var(--z${z+1})"></i></div><span>${mmss(s)}</span></div>`).join('');}
+
+/* ---------- weergave op tijd t ---------- */
+const rg=$('rg');rg.max=T;
+$('tm').lastElementChild.textContent='/ '+mmss(T);
+let t=0,prevT=0,play=false,spd=64,last=0,kmDone=-1,moShown=-1,toastT=0;
+const toast=$('toast');
+const showToast=e=>{toast.className='toast on'+(e.ok||e.id==='sprint'?' ok':'');toast.innerHTML=`${e.name}${e.loss!=null&&e.loss!==undefined?` · <b>${e.loss} s verloren</b>`:e.id==='best'?` · <b>${mmss(best.s)}</b>`:e.id==='sprint'?` · <b>${Math.round(e.r.max)} bpm</b>`:''}`;clearTimeout(toastT);toastT=setTimeout(()=>toast.className='toast',2600)};
+const val=(k,i,f)=>{const a=S[k][i],b=S[k][Math.min(T,i+1)];if(a==null||b==null)return f<.5?a:b;return a+(b-a)*f};
+function paint(){
+  const i=Math.min(T-1,Math.floor(t)),f=t-i,d=val('d',i,f),p=at(d),j=Math.min(T,Math.round(t));
+  mPl.setAttribute('stroke-dashoffset',(TOTAL-d).toFixed(1));
+  mDot.setAttribute('transform',`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);
+  LOSS.forEach(e=>{const L=Math.round(e.d1-e.d0);$('mL_'+e.id).setAttribute('stroke-dashoffset',(L-Math.min(L,Math.max(0,d-e.d0))).toFixed(1))});
+  [...LOSS,eSpr].forEach(e=>$('mM_'+e.id).setAttribute('opacity',d>=e.mark?1:0));
+  if(W){const x=X(t);$('clr').setAttribute('width',(x+2).toFixed(1));$('cur').setAttribute('x1',x.toFixed(1));$('cur').setAttribute('x2',x.toFixed(1));
+    PN.forEach((pn,pi)=>{const v=val(pn.k,i,f);$('pv'+pi).textContent=pn.f(v);const c=$('cd'+pi);if(v==null&&pn.k!=='pace')c.setAttribute('opacity',0);else{c.setAttribute('opacity',1);c.setAttribute('cx',x.toFixed(1));c.setAttribute('cy',pn.Y(v==null?pn.lo:v).toFixed(1))}})}
+  $('roT').textContent=mmss(t);$('roD').textContent=fx(d/1000,2)+' km';
+  rg.value=Math.round(t);rg.style.setProperty('--p',(t/T*100).toFixed(2)+'%');
+  $('tm').firstChild.textContent=mmss(t)+' ';
+  /* live kerncijfers */
+  const mov=C.mov[j];
+  $('sD').textContent=fx(d/1000,2)+' km';$('sD2').textContent=d>50?'gem. '+mmss(mov/(d/1000))+' /km':'gem. –';
+  $('sT').textContent=mmss(t);$('sT2').textContent='bewegend '+mmss(mov);
+  $('sC').textContent=fx(C.climb[j],0)+' m';$('sC2').textContent='hoogste '+fx(C.emax[j],1)+' m';
+  $('sH').textContent=Math.round(C.hr[j]/(j+1))+' bpm';$('sH2').textContent='max '+Math.round(C.max[j])+' bpm';
+  $('sK').textContent=C.cn[j]?Math.round(C.cad[j]/C.cn[j])+' spm':'–';$('sK2').textContent=C.cn[j]?'staplengte '+fx(C.st[j]/C.cn[j],2)+' m':'staplengte –';
+  $('sL').textContent=Math.round(C.trimp[j]);
+  /* kilometers */
+  KM.forEach(k=>{const li=$('k'+k.k),done=t>=k.t1,now=!done&&t>=k.t0;
+    const s=done?k.s:now?t-k.t0:0;const cls=(done?'':now?'now':'todo')+(done&&k===best?' best':'');
+    if(li.className!==cls)li.className=cls;
+    li.children[1].textContent=done||now?mmss(s):'–';
+    const loss=done?k.loss:0;const bars=li.children[2].children;
+    bars[0].style.width=(done||now?Math.max(0,kmW(s)-loss/(maxS-240)*100):0).toFixed(1)+'%';bars[1].style.width=(loss/(maxS-240)*100).toFixed(1)+'%';
+    li.children[3].textContent=done?Math.round(k.hr)+' bpm':''});
+  /* momenten */
+  const shown=MOM.filter(m=>t>=m.t1).length;
+  if(shown!==moShown){moShown=shown;
+    $('mo').innerHTML=MOM.slice(0,shown).reverse().map(m=>`<li class="${m.ok||m.id==='sprint'?'ok':''}"><time>${mmss(m.t1)}</time><b>${m.n?`<span class="num"${m.id==='sprint'?' style="border-color:var(--lime);color:var(--lime)"':''}>${m.n}</span>`:''}${m.name}</b><em>${m.loss!=null?'−'+m.loss+' s':''}</em><p>${m.txt}</p></li>`).join('');
+    $('moWait').hidden=shown===MOM.length}
+  if(play)MOM.forEach(m=>{if(prevT<m.t1&&t>=m.t1)showToast(m)});
+  prevT=t;
+}
+
+/* ---------- speler ---------- */
+const pp=$('pp'),sum=$('sum');
+const showSum=on=>{sum.hidden=!on};
+function setPlay(p){
+  if(p&&t>=T){t=0;prevT=0}
+  if(p)showSum(false);
+  play=p;pp.setAttribute('aria-label',p?'Pauze':'Afspelen');
+  $('ppI').setAttribute('d',p?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l13 8-13 8z');
+  if(p){last=performance.now();requestAnimationFrame(frame)}
+}
+function frame(now){
+  if(!play)return;
+  t+=Math.min(.1,(now-last)/1000)*spd;last=now;
+  if(t>=T){t=T;paint();setPlay(false);showSum(true);return}
+  paint();requestAnimationFrame(frame);
+}
+const seek=v=>{t=Math.max(0,Math.min(T,v));prevT=t;showSum(false);paint()};
+pp.addEventListener('click',()=>setPlay(!play));
+rg.addEventListener('input',()=>{setPlay(false);seek(+rg.value)});
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{spd=+b.dataset.s;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('again').addEventListener('click',()=>{t=T;setPlay(true)});
+$('close').addEventListener('click',()=>showSum(false));
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,button'))return;
+  if(e.key===' '){e.preventDefault();setPlay(!play)}
+  else if(e.key==='ArrowRight'){setPlay(false);seek(t+30)}
+  else if(e.key==='ArrowLeft'){setPlay(false);seek(t-30)}
+});
+/* slepen op de grafiek */
+const chT=e=>{const r=ch.getBoundingClientRect();return (e.clientX-r.left)/(W-RP)*T};
+let drag=null;
+ch.addEventListener('pointerdown',e=>{drag='ch';ch.setPointerCapture(e.pointerId);setPlay(false);seek(chT(e))});
+ch.addEventListener('pointermove',e=>{if(drag==='ch')seek(chT(e))});
+/* slepen op de route */
+const mapT=e=>{const pt=map.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(map.getScreenCTM().inverse());let bi=0,bd=1e9;for(let i=0;i<=T;i+=2){const p=at(S.d[i]),dd=(p[0]-q.x)**2+(p[1]-q.y)**2;if(dd<bd){bd=dd;bi=i}}return bi};
+map.addEventListener('pointerdown',e=>{drag='map';map.setPointerCapture(e.pointerId);setPlay(false);seek(mapT(e))});
+map.addEventListener('pointermove',e=>{if(drag==='map')seek(mapT(e))});
+['pointerup','pointercancel'].forEach(x=>{ch.addEventListener(x,()=>drag=null);map.addEventListener(x,()=>drag=null)});
+
+const ro=new ResizeObserver(draw);ro.observe(ch);
+draw();
+
+/* start: vanzelf afspelen, behalve bij 'minder beweging' */
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const Hh=window.claude?.hot;
+Hh?.snapshot?.(()=>({t:Math.round(t),spd}));
+const boot=dat=>{
+  if(dat&&typeof dat.t==='number'){spd=dat.spd||64;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.s===spd));seek(dat.t);return}
+  if(RM){seek(T);showSum(true);return}
+  paint();setTimeout(()=>setPlay(true),700);
+};
+Hh?.ready?Hh.ready(boot):boot(Hh?.data??{});
+}
+</script>
+</body>
+</html>
