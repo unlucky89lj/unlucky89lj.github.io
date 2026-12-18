@@ -75,6 +75,16 @@ output{font-variant-numeric:tabular-nums;color:var(--ink);min-width:2.6em}
 .corner{position:absolute;right:max(16px,2.5vw);bottom:14px;display:flex;gap:8px}
 .corner button{min-height:40px;font-size:14px;background:rgba(255,255,255,.92)}
 #play[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.rpbar{display:flex;gap:8px;align-items:center}
+.rpbar label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.92);font-size:14px;color:var(--mute);cursor:pointer}
+.rpbar select{font:inherit;font-size:14px;font-weight:600;color:var(--ink);border:0;background:none;min-height:36px;cursor:pointer}
+.rpchk input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+#card.hud{padding:12px 44px 12px 16px}
+#card.hud dl{grid-auto-flow:column;grid-template-columns:none;gap:4px 22px}
+#card.hud .cell{display:flex;flex-direction:column}
+#card.hud dt{font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+#card.hud dd{font-size:24px;line-height:1.15;font-weight:700}
+#card.hud dd i{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 5px 0 9px;vertical-align:1px}
 #legend summary{font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:28px}
 #legend summary::-webkit-details-marker{display:none}
 #legend summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 4px 4px auto}
@@ -103,6 +113,11 @@ footer{font-size:13px;color:var(--mute);padding:6px max(16px,2.5vw) max(8px,env(
  .corner{top:8px;bottom:auto;right:8px}
  #play .lbl{display:none}
  #play{padding:0 12px}
+ #stage.replay #legend{display:none}
+ #stage.replay .corner{left:8px;justify-content:flex-end;flex-wrap:wrap}
+ #card.hud dl{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
+ #card.hud dd{font-size:19px}
+ #card.hud .cell.hr{grid-column:span 2}
  #card{top:auto;bottom:8px;left:8px;right:8px;min-width:0;padding:8px 40px 8px 12px}
  #card dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
  #card .cell{display:flex;flex-direction:column}
@@ -141,7 +156,7 @@ footer{font-size:13px;color:var(--mute);padding:6px max(16px,2.5vw) max(8px,env(
 <main id="stage">
  <div id="load">3D-kaart wordt geladen…</div>
  <div id="legend"></div>
- <div class="corner"><button id="play" type="button" aria-pressed="false" aria-label="Afspelen"></button><button id="reset" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Beeld terug</button></div>
+ <div class="corner"><button id="play" type="button" aria-pressed="false" aria-label="Replay"></button><div id="rpBar" class="rpbar" hidden><label class="rpsel" for="rpSpd"><span class="lang">Snelheid</span><select id="rpSpd"><option value="1">1×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option><option value="64" selected>64×</option><option value="128">128×</option></select></label><label class="rpchk" for="rpFollow"><input type="checkbox" id="rpFollow"><span class="lang">Camera volgt</span><span class="kort">Volgen</span></label><button id="rpStop" type="button">Stoppen</button></div><button id="reset" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Beeld terug</button></div>
  <div id="card" hidden><button class="x" id="cardX" type="button" aria-label="Sluiten">×</button><dl id="cardDl"></dl><button class="more" id="cardMore" type="button" aria-expanded="false">Meer</button></div>
 </main>
 <footer>Je bestand blijft op dit apparaat: het wordt alleen in je browser gelezen en nergens heen gestuurd; ook three.js staat op dit apparaat. Sleep met de muis of één vinger om te draaien, rechts slepen of twee vingers om te schuiven, scrollen of knijpen om te zoomen.</footer>
@@ -375,6 +390,8 @@ const roP=new ResizeObserver(()=>drawProfile());roP.observe(pc);
 /* ---------- detailkaart ---------- */
 function card(){
  const k=$('card');if(cur<0){k.hidden=true;return}k.hidden=false;
+ k.classList.toggle('hud',RP.on);$('cardX').setAttribute('aria-label',RP.on?'Replay stoppen':'Sluiten');
+ if(RP.on){hud();return}
  const i=cur,rows=[['Afstand',km(S.d[i])+' km']];
  // derde waarde = extra: op de telefoon pas zichtbaar na "Meer"
  if(S.hasT){rows.push(['Tijd',hms(S.t[i]-S.t[0])]);rows.push(['Klok',clock(S.t[i]),1]);
@@ -386,7 +403,19 @@ function card(){
  const dl=$('cardDl');dl.replaceChildren();
  for(const [a,b,x] of rows){const c=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');c.className=x?'cell ex':'cell';dt.textContent=a;dd.textContent=b;c.append(dt,dd);dl.append(c)}
  $('cardMore').hidden=!rows.some(r=>r[2])}
-$('cardX').addEventListener('click',()=>setCur(-1));
+/* tijdens de replay: grote cijfers, hartslag met de kleur van de zone */
+function hud(){
+ const i=cur,rows=[];
+ if(S.hasT)rows.push(['Tijd',hms(S.t[i]-S.t[0])]);
+ rows.push(['Afstand',km(S.d[i])+' km']);
+ if(S.hasT){const v=S.sp[i];rows.push(S.bike?['Snelheid',kmh(v)+' km/u']:['Tempo',pace(v)+' /km'])}
+ if(S.hasHR){const h=Math.round(S.hr[i]),z=zoneOf(h);rows.push(['Hartslag',h+' bpm',ZC[z],'Z'+(z+1)])}
+ if(S.hasEle)rows.push(['Hoogte',nl(S.z[i],0)+' m']);
+ const dl=$('cardDl');dl.replaceChildren();
+ for(const [a,b,c,zt] of rows){const e=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');e.className=c?'cell hr':'cell';dt.textContent=a;dd.textContent=b;
+  if(c){const s=document.createElement('i');s.style.background=c;dd.append(s,zt)}e.append(dt,dd);dl.append(e)}
+ $('cardMore').hidden=true}
+$('cardX').addEventListener('click',()=>{if(RP.on)rpStop();else setCur(-1)});
 $('cardMore').addEventListener('click',()=>{const on=$('card').classList.toggle('more');$('cardMore').setAttribute('aria-expanded',on);$('cardMore').textContent=on?'Minder':'Meer'});
 
 /* ---------- 3D ---------- */
@@ -403,7 +432,7 @@ if(three){
  scene.add(new T.HemisphereLight(0xffffff,0xcfd5db,.9));const dl=new T.DirectionalLight(0xffffff,.35);dl.position.set(.6,1,.4);scene.add(dl);
  ray=new T.Raycaster();
  const roS=new ResizeObserver(()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!G.moved&&S)fit();dirty=true});roS.observe($('stage'));
- ctl.addEventListener('start',()=>{G.moved=true;playRot=false});
+ ctl.addEventListener('start',()=>{G.moved=true;if(RP.follow){RP.follow=false;$('rpFollow').checked=false}});
  const tick=()=>{requestAnimationFrame(tick);const m=ctl.update();if(m||dirty){R.render(scene,cam);dirty=false}};tick();
  let down=null;const el=R.domElement;
  el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
@@ -478,11 +507,13 @@ function fit(){
  ctl.target.copy(tgt);cam.position.copy(tgt).addScaledVector(dir,d);cam.near=Math.max(1,d/400);cam.updateProjectionMatrix();ctl.update();dirty=true}
 
 /* ---------- samenhang ---------- */
-function setCur(i){if(!S)return;cur=i<0?-1:Math.max(0,Math.min(S.n-1,i));placeMark();drawCursor();card()}
+function setCur(i){if(!S)return;cur=i<0?-1:Math.max(0,Math.min(S.n-1,i));
+ if(RP.on&&cur>=0){if(!RP.inStep){RP.rt=relT(cur);if(RP.follow&&!RP.run)chase(1);rpButtons()}grow(cur)}
+ placeMark();drawCursor();card()}
 function recolour(){colours();paint3d();drawProfile();legend();toggles();dirty=true}
 function autoEx(){const r=S.zmax-S.zmin;return S.hasEle&&r>.5?Math.max(.2,Math.min(100,170/(r*G.s))):1}
 function load(data,label){
- play(false);S=data;cur=-1;
+ if(RP.on){rpPause();RP.on=false;rpButtons()}S=data;cur=-1;
  if(three){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(let i=0;i<S.n;i++){x0=Math.min(x0,S.x[i]);x1=Math.max(x1,S.x[i]);y0=Math.min(y0,S.y[i]);y1=Math.max(y1,S.y[i])}G.s=1000/Math.max(x1-x0,y1-y0,1)}
  ex=autoEx();$('exag').value=Math.round(Math.log(ex/.2)/Math.log(500)*100);exTxt();$('exag').disabled=!S.hasEle;
  $('sub').textContent=label;
@@ -496,28 +527,52 @@ $('maxhr').addEventListener('input',()=>{const v=+$('maxhr').value;if(v>=120&&v<
 $('exag').addEventListener('input',()=>{ex=.2*Math.pow(500,+$('exag').value/100);exTxt();heights()});
 function exTxt(){$('exagV').textContent='×'+(ex<10?nl(ex,1):nl(ex,0))}
 $('reset').addEventListener('click',()=>{if(S)fit()});
-/* afspelen: markering in ± 20 s van de start (of van waar je pauzeerde) naar de finish, beeld draait langzaam mee (niet bij minder beweging);
-   stopt zodra je zelf ergens een punt kiest; zelf draaien stopt alleen het meedraaien */
+/* replay (18 dec): de run opnieuw beleven. De klok loopt in looptijd × snelheid; de wand groeit mee achter de loper,
+   de camera kijkt schuin van achteren mee (niet bij minder beweging, en niet meer zodra je zelf draait: vinkje "Camera volgt"),
+   de detailkaart toont grote cijfers. Spoelen in het profiel of klikken op de wand verzet de replay. Stoppen = hele wand en overzicht terug. */
 const PLAYI='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',
  PAUSEI='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h4v16h-4zM13.5 4h4v16h-4z" fill="currentColor"/></svg>';
-let playRaf=0,playRot=false,paused=-1; // paused = punt waar je op Pauze drukte: daar gaat Afspelen verder, anders vanaf de start
-function play(on){
- const b=$('play');cancelAnimationFrame(playRaf);playRaf=0;
- b.setAttribute('aria-pressed',on?'true':'false');b.setAttribute('aria-label',on?'Pauze':'Afspelen');
- b.innerHTML=(on?PAUSEI:PLAYI)+'<span class="lbl">'+(on?'Pauze':'Afspelen')+'</span>';
- if(!on||!S)return;
- const n=S.n-1,p0=paused===cur&&cur<n?cur:0,dur=20000*(n-p0)/n;let t0=null,lt=0,mine=p0;playRot=three&&!reduce;
- setCur(p0);
- const step=ts=>{
-  if(cur!==mine){play(false);return}
-  if(t0==null){t0=ts;lt=ts}
-  if(playRot){const a=(ts-lt)*1.1e-4,v=cam.position.clone().sub(ctl.target);v.applyAxisAngle(new T.Vector3(0,1,0),a);cam.position.copy(ctl.target).add(v);G.moved=true;dirty=true}
-  lt=ts;const u=Math.min(1,(ts-t0)/dur),i=Math.round(p0+(n-p0)*u);
-  if(i!==cur){setCur(i);mine=i}
-  if(u<1)playRaf=requestAnimationFrame(step);else play(false)};
- playRaf=requestAnimationFrame(step)}
-$('play').addEventListener('click',()=>{if(playRaf){play(false);paused=cur}else{play(true);paused=-1}});
-play(false);
+const RP={on:false,run:false,rt:0,spd:64,follow:false,raf:0,lt:0,inStep:false,dir:null};
+const relT=i=>S.hasT?S.t[i]-S.t[0]:S.d[i]/3; // zonder tijden: 3 m/s
+const rpEnd=()=>relT(S.n-1);
+const idxAtT=rt=>{let lo=0,hi=S.n-1;while(lo<hi){const m=(lo+hi+1)>>1;if(relT(m)<=rt)lo=m;else hi=m-1}return lo};
+function grow(i){if(!three||!wall)return;const all=i<0;
+ wall.geometry.setDrawRange(0,all?Infinity:i*6);refl.geometry.setDrawRange(0,all?Infinity:i*6);edge.geometry.setDrawRange(0,all?Infinity:i+1);dirty=true}
+function rpButtons(){
+ const b=$('play'),t=RP.run?'Pauze':!RP.on?'Replay':RP.rt>=rpEnd()?'Opnieuw':'Verder';
+ b.setAttribute('aria-pressed',RP.run?'true':'false');b.setAttribute('aria-label',t);
+ b.innerHTML=(RP.run?PAUSEI:PLAYI)+'<span class="lbl">'+t+'</span>';
+ $('rpBar').hidden=!RP.on;$('reset').hidden=RP.on;$('stage').classList.toggle('replay',RP.on)}
+function rpStart(){if(!S)return;
+ if(!RP.on){RP.on=true;RP.rt=0;RP.dir=null;RP.follow=three&&!reduce;$('rpFollow').checked=RP.follow;$('rpFollow').disabled=!three}
+ if(RP.rt>=rpEnd())RP.rt=0;
+ RP.run=true;RP.lt=0;rpButtons();card();cancelAnimationFrame(RP.raf);RP.raf=requestAnimationFrame(rpStep)}
+function rpPause(){RP.run=false;cancelAnimationFrame(RP.raf);RP.raf=0;if(S)rpButtons()}
+function rpStop(){rpPause();RP.on=false;grow(-1);rpButtons();card();if(three&&S)fit()}
+function rpStep(ts){
+ if(!RP.run)return;
+ const dt=RP.lt?Math.min(.1,(ts-RP.lt)/1000):0;RP.lt=ts;
+ RP.rt=Math.min(rpEnd(),RP.rt+dt*RP.spd);
+ const i=idxAtT(RP.rt);RP.inStep=true;if(i!==cur)setCur(i);else grow(cur);RP.inStep=false;
+ if(RP.follow)chase(dt);
+ if(RP.rt>=rpEnd()){rpPause();return}
+ RP.raf=requestAnimationFrame(rpStep)}
+function chase(dt){
+ if(!three||cur<0)return;const i=cur,w=Math.max(2,Math.round(60/S.step)),a=Math.max(0,i-w),b=Math.min(S.n-1,i+w);
+ let dx=G.X[b]-G.X[a],dz=G.Z[b]-G.Z[a];const L=Math.hypot(dx,dz);if(L<1e-6){dx=RP.dir?RP.dir.x:0;dz=RP.dir?RP.dir.z:-1}else{dx/=L;dz/=L}
+ const f=RP.dir?1-Math.exp(-dt*2.2):1;
+ if(!RP.dir)RP.dir={x:dx,z:dz};else{RP.dir.x+=(dx-RP.dir.x)*f;RP.dir.z+=(dz-RP.dir.z)*f;const l=Math.hypot(RP.dir.x,RP.dir.z)||1;RP.dir.x/=l;RP.dir.z/=l}
+ // als een drone: hoog schuin achter de loper (50° opzij van de looprichting, 50° omhoog), de loper midden in beeld
+ const asp=cam.aspect||1.6,R=680*(asp<1?Math.pow(asp,-.8):1),h=G.H[i],ux=RP.dir.x,uz=RP.dir.z,px=-uz,pz=ux,
+  ox=-ux*.643+px*.766,oz=-uz*.643+pz*.766,look=new T.Vector3(G.X[i],h*.4,G.Z[i]),
+  want=new T.Vector3(look.x+ox*R*.643,look.y+R*.766,look.z+oz*R*.643);
+ if(f===1){cam.position.copy(want);ctl.target.copy(look)}else{cam.position.lerp(want,f);ctl.target.lerp(look,f)}
+ G.moved=true;dirty=true}
+$('play').addEventListener('click',()=>{RP.run?rpPause():rpStart()});
+$('rpStop').addEventListener('click',rpStop);
+$('rpSpd').addEventListener('change',e=>{RP.spd=+e.target.value||64});
+$('rpFollow').addEventListener('change',e=>{RP.follow=e.target.checked;if(RP.follow&&!RP.run)chase(1)});
+rpButtons();
 $('optB').addEventListener('click',()=>{const on=$('opt').classList.toggle('open');$('optB').setAttribute('aria-expanded',on)});
 
 async function openFile(f){
