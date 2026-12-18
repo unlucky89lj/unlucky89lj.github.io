@@ -117,6 +117,8 @@ td.l{color:var(--loss);font-weight:600}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .btns button{height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#1d2119;color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
 .btns .pri{background:var(--lime);color:#11140c;border-color:var(--lime)}
+.btns button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+#saved{margin-top:8px}
 .btns.open{margin-top:14px;align-items:center}
 #msg.err{color:var(--loss)}
 @media(max-width:860px){
@@ -145,7 +147,8 @@ td.l{color:var(--loss);font-weight:600}
     <p class="kick"><span class="tag" id="hTag">Hardlooprun</span> <span id="hKick">zondag 13 december 2026 · 08:12 · sporthorloge</span></p>
     <h1 id="hH1">Zondagse duurloop langs het kanaal</h1>
     <p class="note" id="hNote">Voorbeeldgegevens: een verzonnen run op een schematische ondergrond.</p>
-    <div class="btns open"><button type="button" id="own">Eigen run of rit openen (FIT of zip)</button><button type="button" id="back" hidden>Terug naar het voorbeeld</button><span class="note" id="msg" role="status"></span></div>
+    <div class="btns open"><button type="button" id="own">Eigen run of rit openen (FIT of zip)</button><button type="button" id="d3" class="pri" hidden>In 3D bekijken</button><button type="button" id="back" hidden>Terug naar het voorbeeld</button><span class="note" id="msg" role="status"></span></div>
+    <div class="btns open" id="saved" hidden></div>
     <input type="file" id="fitIn" accept=".fit,.zip" hidden>
     <div class="stats">
       <div><span>Afstand</span><b class="big" id="sD">0,00 km</b><small id="sD2">gem. –</small></div>
@@ -421,7 +424,13 @@ function fromFit(F){
     tag:F.run?'Hardlooprun':'Fietsrit',
     kick:`${DAG[dt.getDay()]} ${dt.getDate()} ${MND[dt.getMonth()]} ${dt.getFullYear()} · ${hm} · eigen FIT-bestand`,
     h1:`Jouw ${wat} van ${fx(TOTAL/1000,1)} km`,
-    note:`Je eigen ${wat} uit een FIT-bestand. Alles blijft in deze browser: er gaat niets naar internet en er wordt niets bewaard.${cutA+cutB>=60?` Stilstaan voor het vertrek of na aankomst (${mmss(cutA+cutB)} min) is weggelaten.`:''}`};
+    key:dt.toISOString(),
+    lab:`${F.run?'Run':'Rit'} ${dt.getDate()} ${['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][dt.getMonth()]} ${dt.getFullYear()} · ${fx(TOTAL/1000,1)} km`,
+    /* voor de 3D-hoogtewand (loopanalyse/route3d.html, opslag 'loop-route3d') */
+    wall:()=>({v:1,name:F.run?'Run':'Rit',sport:F.run?'run':'bike',start:Math.round(+dt/1000),
+      lat:LA.map(x=>Math.round(x*1e6)/1e6),lon:LO.map(x=>Math.round(x*1e6)/1e6),
+      ele:S.e.map(x=>Math.round(x*10)/10),t:S.d.map((_,i)=>i),hr:S.hr.map(x=>Math.round(x))}),
+    note:`Je eigen ${wat} uit een FIT-bestand. Alles blijft op dit apparaat: er gaat niets naar internet. De ${wat} blijft bewaard in deze browser, zodat je hem later terugziet.${cutA+cutB>=60?` Stilstaan voor het vertrek of na aankomst (${mmss(cutA+cutB)} min) is weggelaten.`:''}`};
 }
 
 /* ================= gedeelde weergave ================= */
@@ -673,18 +682,39 @@ map.addEventListener('pointermove',e=>{if(drag==='map')seek(mapT(e))});
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const msg=(s,err)=>{$('msg').textContent=s;$('msg').className='note'+(err?' err':'')};
 function go(){if(RM){seek(T);showSum(true)}else{paint();setTimeout(()=>setPlay(true),700)}}
+/* bewaren in deze browser (localStorage 'run-video-eigen-v1': laatste 5, als FIT-bestand); gaat nergens heen */
+const KEY='run-video-eigen-v1';
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
+const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+const store=L=>{try{localStorage.setItem(KEY,JSON.stringify(L));return true}catch(e){return false}};
+function keep(fit,r){let L=saved().filter(x=>x.k!==r.key);L.unshift({k:r.key,lab:r.lab,fit:b64(fit)});L=L.slice(0,5);
+  while(L.length&&!store(L))L.pop();if(!L.length)msg('Te weinig opslagruimte: deze run wordt niet bewaard.',true)}
+function showSaved(){const L=saved(),el=$('saved');el.hidden=!L.length;
+  el.innerHTML=L.length?'<span class="note">Bewaard op dit apparaat:</span>'+L.map(x=>`<button type="button" data-k="${x.k}" aria-pressed="${R.real&&x.k===R.key}">${x.lab}</button>`).join('')+'<button type="button" id="forget">Vergeten</button>':''}
+const can3d=location.hostname==='unlucky89lj.github.io'||location.protocol==='file:';
+function show(r,save,fit){setPlay(false);setup(r);if(save)keep(fit,r);showSaved();$('d3').hidden=!(r.real&&can3d)}
 async function openFile(file){
   try{msg('Bestand lezen…');const buf=await file.arrayBuffer(),u=new Uint8Array(buf,0,4);
-    const r=fromFit(readFit(u[0]===0x50&&u[1]===0x4b?await unzipFirst(buf):buf));
-    setPlay(false);setup(r);msg('');scrollTo({top:0});go()}
+    const fit=u[0]===0x50&&u[1]===0x4b?await unzipFirst(buf):buf;
+    show(fromFit(readFit(fit)),true,fit);msg('');scrollTo({top:0});go()}
   catch(err){msg(err.message||'Dit bestand kan ik niet lezen.',true)}}
 $('own').addEventListener('click',()=>$('fitIn').click());
 $('fitIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)openFile(f)});
-$('back').addEventListener('click',()=>{setPlay(false);setup(sample());msg('');go()});
+$('back').addEventListener('click',()=>{show(sample());msg('');go()});
+$('saved').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='forget'){if(confirm('Je bewaarde runs en ritten van dit apparaat wissen? Je FIT-bestanden zelf blijven bestaan.')){try{localStorage.removeItem(KEY)}catch(_){}show(sample());go()}return}
+  const x=saved().find(s=>s.k===b.dataset.k);if(!x)return;
+  try{show(fromFit(readFit(unb64(x.fit))));msg('');go()}catch(err){msg(err.message,true)}});
+/* 3D: dezelfde run in de hoogtewand van Loopanalyse (zelfde site, opslag 'loop-route3d') */
+$('d3').addEventListener('click',()=>{if(!R.real)return;
+  try{localStorage.setItem('loop-route3d',JSON.stringify(R.wall()))}catch(e){msg('Te weinig opslagruimte op dit apparaat voor de 3D-weergave.',true);return}
+  location.href='../loopanalyse/route3d.html'});
 addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});
 addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f){e.preventDefault();openFile(f)}});
 
 setup(sample());
+{const L=saved();if(L.length){try{show(fromFit(readFit(unb64(L[0].fit))))}catch(e){showSaved()}}}
 const ro=new ResizeObserver(draw);ro.observe(ch);
 
 /* start: vanzelf afspelen, behalve bij 'minder beweging' */
