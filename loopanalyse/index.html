@@ -235,6 +235,7 @@ const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let db=load(KEY,{acts:{}}); if(!db.acts)db.acts={};
 let auth=load(AUTH,null);
 let actList=load('loop-list',[]);
+let lokaal=load('loop-lokaal',false); // aan = geen kaarttegels (OpenStreetMap) en geen wind (Open-Meteo): niets van de run verlaat het apparaat
 const mem={}; // id -> {act, res}
 const API='/api/garmin';
 const online=location.protocol.startsWith('http');
@@ -452,6 +453,7 @@ async function openAct(id){
    streams=f.streams;laps=f.laps;if(!act.ll)act.ll=f.ll}
   await showAct(id,act,streams,laps,wind)}catch(e){setStatus(e.message,true);view='list';render()}}
 async function showAct(id,act,streams,laps,wind){
+ if(wind===undefined&&lokaal)wind=null;
  if(wind===undefined){setStatus('Wind opzoeken bij Open-Meteo…');wind=await getWind(act,streams.time[Math.floor(streams.time.length/2)])}
  const res=analyze(streams,laps,act.sport,wind,knownStops(id));
  mem[id]={act,res,streams};setStatus('');view='detail';current=id;
@@ -581,7 +583,7 @@ class TileMap{
   this.svg.querySelectorAll('.pt').forEach(g=>{const f=()=>this.onPick&&this.onPick(g.dataset.key);g.addEventListener('click',f);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}})});
   if(this.cursor)this.setCursor(this.cursor);this.place()}
  place(){const W=this.el.clientWidth,H=this.el.clientHeight;const tx=W/2-(this.cx-this.ox),ty=H/2-(this.cy-this.oy);
-  this.pane.style.transform=`translate(${tx}px,${ty}px)`;
+  this.pane.style.transform=`translate(${tx}px,${ty}px)`;if(lokaal)return;
   const n=2**this.z,x0=Math.floor((this.cx-W/2)/256)-1,x1=Math.floor((this.cx+W/2)/256)+1,y0=Math.floor((this.cy-H/2)/256)-1,y1=Math.floor((this.cy+H/2)/256)+1;
   for(let x=x0;x<=x1;x++)for(let y=Math.max(0,y0);y<=Math.min(n-1,y1);y++){const k=x+'/'+y;if(this.loaded.has(k))continue;
    const img=new Image();img.alt='';img.draggable=false;img.src=`https://tile.openstreetmap.org/${this.z}/${((x%n)+n)%n}/${y}.png`;
@@ -614,7 +616,9 @@ function renderList(){
  if(!items.length){h=`<div class="empty"><p><b>Nog geen activiteiten.</b></p><p>${auth?'Druk op <b>Ophalen</b> om je runs en ritten uit Garmin te laden.':garmin?'Koppel Garmin om je runs en ritten te laden, open een FIT-bestand, of bekijk eerst het voorbeeld.':'Open een FIT-bestand van je Garmin (Garmin Connect-website → activiteit → tandwiel → Origineel exporteren), of bekijk eerst het voorbeeld.'}</p><div class="acts" style="justify-content:center"><button id="eRun">Voorbeeld: hardlopen</button><button id="eBike">Voorbeeld: fietsen</button></div></div>`}
  else{h='<div class="list">'+items.map(a=>{const done=db.acts[a.id];const lost=done?done.events.reduce((s,e)=>s+e.loss,0):null;
   return `<button class="act" data-id="${esc(a.id)}"><div class="t">${a.sport==='bike'?'🚲':'🏃'} <span>${esc(a.name)}</span></div><div class="m">${fdate(a.local||a.date)} · ${km(a.dist)} km · ${fmtDur(a.moving)}</div><div style="margin-top:6px">${done?`<span class="tag ok">Geanalyseerd · ${fmtDur(lost)} verlies</span>`:'<span class="tag">Nog niet bekeken</span>'}</div></button>`}).join('')+'</div>'}
+ h+=`<label class="note" style="display:flex;gap:10px;align-items:flex-start;margin-top:18px;cursor:pointer"><input type="checkbox" id="lokaal"${lokaal?' checked':''} style="margin-top:2px;flex:none;width:18px;height:18px;accent-color:var(--lime)"> <span>Alles op dit apparaat houden: geen kaart van OpenStreetMap en geen wind van Open-Meteo. Geldt voor runs die je hierna opent.</span></label>`;
  $('#main').innerHTML=h;
+ $('#lokaal').onchange=e=>{lokaal=e.target.checked;save('loop-lokaal',lokaal)};
  document.querySelectorAll('.act').forEach(b=>b.onclick=()=>openAct(b.dataset.id));
  $('#eRun')&&($('#eRun').onclick=()=>openAct('demo-run'));$('#eBike')&&($('#eBike').onclick=()=>openAct('demo-bike'));
 }
@@ -831,6 +835,7 @@ function prep3d(){const {act,res}=mem[current];let bins=res.bins.filter(b=>b.ll&
  const tot=bins[bins.length-1].km,kst=[.5,1,2,5,10,20,50].find(s=>tot/s<=9)||100; // km-paaltjes: hoogstens 9 stuks
  return {pts,hasHR,lo,hi,hasAlt,alo,ahi,afr,kst,bike:act.sport==='bike',tiles:tiles3d(latc,lonc,kx,ky,ext)}}
 function tiles3d(latc,lonc,kx,ky,ext){ // OSM-tegels die de vloer bedekken, met hun plek in route-eenheden
+ if(lokaal)return [];
  const half=E3*ext,tm=40075016*Math.cos(latc*Math.PI/180);let z=clamp(Math.round(Math.log2(tm/(2*half/5))),10,17),out;
  const lonOf=(x,n)=>x/n*360-180,latOf=(y,n)=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
  do{const n=2**z,tx=l=>(l+180)/360*n,ty=l=>{const r=l*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};
