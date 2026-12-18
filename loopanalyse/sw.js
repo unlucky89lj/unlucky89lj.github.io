@@ -1,5 +1,5 @@
 // Verhoog CACHE bij elke wijziging, anders houden telefoons de oude versie.
-const CACHE='loopanalyse-v27';
+const CACHE='loopanalyse-v28';
 const SHELL=['./','./index.html','./herstel.html','./route3d.html','./three-0.147.0.min.js','./three-orbitcontrols-0.147.0.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

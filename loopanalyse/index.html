@@ -67,6 +67,7 @@ main{padding:20px 0 60px}
 /* vandaag */
 .today{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
 .today .panel{padding:16px}
+.today .wkp{grid-row:span 2} /* hoge weekkaart over twee rijen, anders staat Records onder een leeg vlak */
 .verd{font:600 clamp(24px,3.4vw,32px)/1.15 Outfit,sans-serif;margin:4px 0 10px}
 .sig4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
 .sig4 div{background:var(--soft);border-radius:10px;padding:8px 4px;text-align:center}
@@ -173,11 +174,12 @@ th{color:var(--muted);font-weight:500}
 .ev button.badge{width:30px;height:30px;min-height:0;padding:0;border:0;justify-content:center}
 .evb{display:flex;flex-direction:column;gap:4px}
 .evh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.evh .loss{font-size:14px;color:var(--muted);white-space:nowrap}
+.evh .loss{font-size:14px;color:var(--muted);white-space:nowrap;flex:none}
 .chips button{min-height:44px;padding:0 14px;font-size:15px}
 .pill{align-self:flex-start;min-height:44px;border-radius:99px;background:var(--soft);border-color:transparent;font-size:14px;margin-top:4px}
 .pill span{color:var(--muted);font-weight:500}
 .bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
+@media (min-width:700px){.bottom .kmc{grid-column:span 2}} /* kilometertabel past niet in één kolom; vanaf 700 px zijn er altijd twee */
 .soft{background:var(--soft);border-radius:16px;padding:18px 20px}
 .soft h3{font-size:18px;margin-bottom:8px}
 .soft p{margin:6px 0 0;font-size:15px}
@@ -223,6 +225,7 @@ th{color:var(--muted);font-weight:500}
 .bestl .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .bestl .h b{font:600 20px/1.2 Outfit,sans-serif}
 .rect button.lnk{min-height:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.kmt th,.kmt td{padding:6px 5px} /* past zo ook op 375 px zonder schuifbalk */
 .kmt td i{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px}
 </style>
 </head>
@@ -674,7 +677,7 @@ function renderToday(){
   return `<div><div class="row"><span>${label}: <b>${kmw(k)} km</b> · ${a.length}×</span><span style="color:var(--muted)">gemiddeld ${kmw(avg)} km</span></div><div class="trk"><i style="width:${(k/max*100).toFixed(1)}%;background:var(--${sport})"></i>${avg?`<em style="left:${(avg/max*100).toFixed(1)}%" title="gemiddelde"></em>`:''}</div></div>`};
  const days=[...Array(7)].map((_,i)=>{const d=new Date(m0+i*864e5+43200e3),key=isoDay(d),on=wk.filter(a=>isoDay(new Date(a.date))===key);
   return `<div class="${key===isoDay(new Date())?'nu':''}">${d.toLocaleDateString('nl-NL',{weekday:'short'}).replace('.','')}<br>${on.map(a=>`<span class="dot" style="background:var(--${a.sport})" title="${esc(a.name)}"></span>`).join('')}</div>`}).join('');
- h+=`<section class="panel"><h3>Deze week</h3><div class="wk">${row('run','Lopen')}${row('bike','Fietsen')}</div><div class="days">${days}</div><p class="note">Het streepje is je gemiddelde van de 4 weken ervoor.</p></section>`;
+ h+=`<section class="panel wkp"><h3>Deze week</h3><div class="wk">${row('run','Lopen')}${row('bike','Fietsen')}</div><div class="days">${days}</div><p class="note">Het streepje is je gemiddelde van de 4 weken ervoor.</p></section>`;
  // records, nieuwe (laatste 7 dagen) bovenaan
  const rec=[];for(const sport of ['run','bike'])for(const [L,name] of BEST[sport]){const l=bestList(sport,L);if(!l.length)continue;rec.push({sport,name,r:l[0],nw:l.length>1&&Date.now()-new Date(l[0].a.date)<7*864e5})}
  rec.sort((p,q)=>q.nw-p.nw);
@@ -1097,7 +1100,7 @@ function kmCard(res,bike){const D=R3.d,B=bike?5:1,rows={};
  if(D&&D.hasHR)for(const p of D.pts){const r=rows[Math.floor(p.b.km/B)];if(r){r.f=(r.f||0)+p.fat;r.fn=(r.fn||0)+1}}
  const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b).filter(k=>rows[k].d>B*100);if(ks.length<2)return '';
  const fat=r=>r.fn?r.f/r.fn:null;
- return `<section class="soft"><h3>${bike?'Per 5 km':'Kilometers'}</h3><div class="scroll"><table class="kmt"><thead><tr><th>km</th><th>${bike?'snelheid':'tempo'}</th>${res.hasHR?'<th>hartslag</th>':''}${D&&D.hasHR?'<th style="text-align:left">drift</th>':''}</tr></thead><tbody>
+ return `<section class="soft kmc"><h3>${bike?'Per 5 km':'Kilometers'}</h3><div class="scroll"><table class="kmt"><thead><tr><th>km</th><th>${bike?'snelheid':'tempo'}</th>${res.hasHR?'<th>hartslag</th>':''}${D&&D.hasHR?'<th style="text-align:left">drift</th>':''}</tr></thead><tbody>
  ${ks.map(k=>{const r=rows[k],v=r.d/r.t,fv=fat(r);return `<tr><td>${(k+1)*B>res.totalD/1000?km(res.totalD):(k+1)*B}</td><td>${spd(v,bike)}</td>${res.hasHR?`<td>${r.hrt?Math.round(r.hr/r.hrt):'–'}</td>`:''}${D&&D.hasHR?`<td style="text-align:left"><i style="width:${Math.max(3,Math.min(60,(fv||0)*7)).toFixed(0)}px;background:var(--f${fv<1?1:fv<2.5?2:fv<4?3:fv<6?4:5})"></i>${fv!=null?fv.toFixed(1).replace('.',','):'–'}%</td>`:''}</tr>`}).join('')}
  </tbody></table></div><p class="note">Drift = hoeveel meer hartslag je nodig had voor hetzelfde tempo dan aan het begin (gecorrigeerd voor hellingen).</p></section>`}
 
