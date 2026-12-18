@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Route in 3D</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<!-- Loopanalyse: 3D-wand van een run of rit (18 dec). Krijgt de run uit index.html via localStorage 'loop-route3d'.
+     three.js 0.147.0 staat als kopie in deze map (geen CDN): werkt offline en er gaat niets naar buiten. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kort en zakelijk, Nederlands, zoals een sporthorloge.
+   IDEA: de route als lichte maquette: een gekleurde hoogtewand op een grijs rooster, verder bijna niets.
+   COLOUR: wit veld, grijs rooster, inkt #1b2026; de enige kleur is de data (blauw-groen-geel-oranje-rood).
+   LAYOUT: smalle kopregel, profielstrook over de volle breedte, daaronder de 3D-kaart tot de rand. */
+:root{color-scheme:light;--bg:#fff;--ink:#1b2026;--mute:#59616a;--line:#dde1e5;--soft:#f3f5f7;--focus:#1d6fd8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{padding:12px max(16px,2.5vw) 10px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.id{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+.back{flex-basis:100%;color:var(--mute);font-size:14px;text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+.back:hover{color:var(--ink);text-decoration:underline}
+h1{font-size:clamp(26px,3vw,34px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+#sub{margin:0;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+#stats{display:flex;flex-wrap:wrap;gap:2px 18px;margin:0;font-size:14px;color:var(--mute);flex-basis:100%}
+#stats b{font-size:19px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin-right:3px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+.btn svg{flex:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:disabled{color:#9aa1a8;background:var(--soft);cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.f{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);min-height:44px}
+input[type=number]{font:inherit;font-size:16px;width:4.4em;min-height:40px;padding:0 6px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+input[type=range]{width:110px;accent-color:var(--ink);min-height:40px}
+output{font-variant-numeric:tabular-nums;color:var(--ink);min-width:2.6em}
+#note{flex-basis:100%;margin:0;font-size:14px;color:var(--mute)}
+#note:empty{display:none}
+#note.err{color:#b4231b}
+#prof{position:relative;height:124px;padding:0 max(16px,2.5vw);border-block:1px solid var(--line);background:#fafbfc;flex:none}
+#pc{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#stage{position:relative;flex:1;min-height:320px;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);padding:16px;text-align:center}
+#legend{position:absolute;left:max(16px,2.5vw);bottom:14px;background:rgba(255,255,255,.92);padding:10px 12px;border-radius:10px;font-size:13px;width:270px;line-height:1.35}
+#legend p{margin:0 0 6px;font-weight:600;color:var(--ink)}
+.grad{height:12px;border-radius:3px}
+.ticks{display:flex;justify-content:space-between;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.zs{display:grid;gap:3px}
+.lz{display:grid;grid-template-columns:14px 2em 6.5em 1fr;align-items:center;gap:6px;color:var(--mute);font-variant-numeric:tabular-nums}
+.lz i{width:14px;height:14px;border-radius:3px}
+.lz b{color:var(--ink);font-weight:600}
+.lz em{font-style:normal;display:flex;align-items:center;gap:6px}
+.lz em s{display:block;height:6px;border-radius:3px;background:#c9ced4;text-decoration:none}
+.hint{margin:6px 0 0;color:var(--mute)}
+#card{position:absolute;right:max(16px,2.5vw);top:14px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;padding:10px 44px 10px 14px;font-size:14px;min-width:230px;box-shadow:0 6px 20px rgba(20,30,40,.08)}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:1px 14px;margin:0}
+#card dt{color:var(--mute)}
+#card dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+#card .x{position:absolute;top:2px;right:2px;border:0;background:none;padding:0 12px;font-size:20px;color:var(--mute)}
+#card .cell{display:contents}
+#card dd{white-space:nowrap}
+#card .more{display:none}
+.kort,#optB{display:none}
+.opt{display:contents}
+.corner{position:absolute;right:max(16px,2.5vw);bottom:14px;min-height:40px;font-size:14px;background:rgba(255,255,255,.92)}
+#legend summary{font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:28px}
+#legend summary::-webkit-details-marker{display:none}
+#legend summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 4px 4px auto}
+#legend details[open] summary{margin-bottom:6px}
+#legend details[open] summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.safe{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--mute);min-height:32px;cursor:pointer}
+.safe input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+footer{font-size:13px;color:var(--mute);padding:6px max(16px,2.5vw) max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line);flex:none}
+#drop{position:fixed;inset:8px;display:grid;place-items:center;background:rgba(255,255,255,.9);border:3px dashed var(--ink);border-radius:14px;font-size:24px;font-weight:700;z-index:9}
+@media(max-width:640px){
+ body{height:auto;min-height:100%}
+ #prof{height:100px}
+ #stage{flex:none;height:62vh;min-height:340px}
+ header{gap:6px 24px}
+ #stats{flex-wrap:nowrap;overflow-x:auto;gap:14px;white-space:nowrap;scrollbar-width:none}
+ #stats span{flex:none}
+ #stats b{font-size:17px}
+ .lang{display:none}.kort{display:inline}
+ #optB{display:inline-flex}
+ .opt{display:none;flex-basis:100%;flex-wrap:wrap;gap:0 16px}
+ .opt.open{display:flex}
+ #legend{top:8px;bottom:auto;left:8px;width:230px;max-width:calc(100% - 140px);padding:6px 10px}
+ .zs{display:flex;flex-wrap:wrap;gap:2px 10px}
+ .lz{display:flex;gap:4px}.lz em{display:none}
+ #legend .hint{display:none}
+ .corner{top:8px;bottom:auto;right:8px}
+ #card{top:auto;bottom:8px;left:8px;right:8px;min-width:0;padding:8px 40px 8px 12px}
+ #card dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
+ #card .cell{display:flex;flex-direction:column}
+ #card .cell.ex{display:none}
+ #card.more .cell.ex{display:flex}
+ #card .more{display:inline-flex;min-height:36px;margin-top:6px;font-size:14px;padding:0 12px}
+ input[type=range]{width:90px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="id">
+  <a class="back" id="back" href="index.html">← Loopanalyse</a>
+  <h1>Route in 3D</h1>
+  <p id="sub">Voorbeeldroute · voorbeeldgegevens</p>
+  <p id="stats"></p>
+ </div>
+ <div class="ctl">
+  <label class="btn" for="file"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2M4 6l4-4 4 4M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lang">GPX- of FIT-bestand openen</span><span class="kort">Bestand openen</span></label>
+  <input type="file" id="file" accept=".gpx,.fit,.zip,application/gpx+xml" hidden>
+  <button id="optB" type="button" aria-expanded="false" aria-controls="opt">Instellingen</button>
+  <div class="seg" role="group" aria-label="Kleur van de wand">
+   <button id="mTempo" type="button" aria-pressed="true">Kleur op Tempo</button>
+   <button id="mHr" type="button" aria-pressed="false">Kleur op Hartslag</button>
+  </div>
+  <div id="opt" class="opt">
+   <label class="f" for="maxhr">Max. hartslag <input id="maxhr" type="number" min="120" max="230" step="1" value="190"></label>
+   <label class="f" for="exag">Hoogte <input id="exag" type="range" min="0" max="100" step="1" value="63"><output id="exagV" for="exag">×10</output></label>
+  </div>
+ </div>
+ <p id="note" role="status"></p>
+</header>
+<section id="prof"><canvas id="pc" tabindex="0" aria-label="Hoogteprofiel. Beweeg of sleep om door de training te spoelen; pijltjestoetsen werken ook."></canvas></section>
+<main id="stage">
+ <div id="load">3D-kaart wordt geladen…</div>
+ <div id="legend"></div>
+ <button id="reset" class="corner" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Beeld terug</button>
+ <div id="card" hidden><button class="x" id="cardX" type="button" aria-label="Sluiten">×</button><dl id="cardDl"></dl><button class="more" id="cardMore" type="button" aria-expanded="false">Meer</button></div>
+</main>
+<footer>Je bestand blijft op dit apparaat: het wordt alleen in je browser gelezen en nergens heen gestuurd; ook three.js staat op dit apparaat. Sleep met de muis of één vinger om te draaien, rechts slepen of twee vingers om te schuiven, scrollen of knijpen om te zoomen.</footer>
+<div id="drop" hidden>Laat los om te openen</div>
+<script src="three-0.147.0.min.js"></script>
+<script src="three-orbitcontrols-0.147.0.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LS='loop-route3d-v1';
+const set={mode:'tempo',maxhr:190,own:false};
+let GZ=null; // hartslagzones uit Garmin (loop-v1), zoals de hoofdpagina; weg zodra je hier zelf een max. invult
+try{const db=JSON.parse(localStorage.getItem('loop-v1')||'{}');if(db.hrMax)set.maxhr=db.hrMax;if(Array.isArray(db.zones)&&db.zones.length===5)GZ=db.zones}catch(e){}
+try{Object.assign(set,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+const keep=()=>{try{localStorage.setItem(LS,JSON.stringify({mode:set.mode,maxhr:set.maxhr,own:set.own,safe:!!set.safe}))}catch(e){}};
+
+/* ---------- kleuren ---------- */
+// standaard: regenboog zoals de bekende 3D-profielen; kleurveilig: viridis (ook goed bij kleurenblindheid, loopt op in lichtheid)
+const PAL={std:{r:['#2c6fd6','#1fb3d6','#34c26a','#e8d02a','#f2891d','#d8302a'],z:['#2c6fd6','#34c26a','#e8d02a','#f2891d','#d8302a']},
+ safe:{r:['#440154','#414487','#2a788e','#22a884','#7ad151','#fde725'],z:['#440154','#3b528b','#21918c','#5ec962','#fde725']}};
+const ZP=[.5,.6,.7,.8,.9];
+const rgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
+let RAMP,ZC,RR,ZR;
+const pal=()=>{const p=set.safe?PAL.safe:PAL.std;RAMP=p.r;ZC=p.z;RR=RAMP.map(rgb);ZR=ZC.map(rgb)};pal();
+const ramp=t=>{t=Math.max(0,Math.min(1,t))*(RR.length-1);const k=Math.min(RR.length-2,Math.floor(t)),f=t-k;return RR[k].map((a,c)=>a+(RR[k+1][c]-a)*f)};
+const hex=c=>'#'+c.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+
+/* ---------- opmaak ---------- */
+const nl=(v,d=0)=>v.toLocaleString('nl-NL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const km=m=>nl(m/1000,2);
+const hms=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const pace=v=>v<.4?'–':hms(1000/v);
+const kmh=v=>nl(v*3.6,1);
+const clock=t=>new Date(t*1000).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const note=(t,err)=>{const n=$('note');n.textContent=t||'';n.className=err?'err':''};
+const pct=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]:0};
+
+/* ---------- bestanden lezen ---------- */
+function parseGpx(text){
+ const doc=new DOMParser().parseFromString(text,'application/xml');
+ if(doc.getElementsByTagName('parsererror').length)throw new Error('Dit GPX-bestand is niet te lezen.');
+ let nodes=[...doc.getElementsByTagNameNS('*','trkpt')];
+ if(nodes.length<2)nodes=[...doc.getElementsByTagNameNS('*','rtept')];
+ const num=(n,name)=>{const e=n.getElementsByTagNameNS('*',name)[0];if(!e)return null;const v=parseFloat(e.textContent);return isFinite(v)?v:null};
+ return nodes.map(n=>{const tm=n.getElementsByTagNameNS('*','time')[0];const t=tm?Date.parse(tm.textContent.trim())/1000:null;
+  return {lat:parseFloat(n.getAttribute('lat')),lon:parseFloat(n.getAttribute('lon')),ele:num(n,'ele'),t:isFinite(t)?t:null,
+   hr:num(n,'hr')??num(n,'heartrate'),cad:num(n,'cad')??num(n,'cadence')}})}
+
+async function unzipFirst(buf){
+ const v=new DataView(buf);let e=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('Geen geldig zip-bestand.');
+ let p=v.getUint32(e+16,true);const cnt=v.getUint16(e+10,true);
+ for(let k=0;k<cnt;k++){const method=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl2=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true);
+  const name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl2));p+=46+nl2+xl+cl;
+  const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true),data=new Uint8Array(buf,start,cs);
+  let out;if(method===0)out=data.slice().buffer;else if(method===8)out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();else continue;
+  if(/\.fit$/i.test(name))return {buf:out,fit:true};if(/\.gpx$/i.test(name))return {buf:out,fit:false}}
+ throw new Error('Geen GPX- of FIT-bestand in de zip.')}
+
+function parseFit(buf){
+ const v=new DataView(buf),hs=v.getUint8(0),end=Math.min(buf.byteLength,hs+v.getUint32(4,true));
+ if(String.fromCharCode(v.getUint8(8),v.getUint8(9),v.getUint8(10),v.getUint8(11))!=='.FIT')throw new Error('Dit is geen FIT-bestand.');
+ const defs={},rec=[];let lastTs=0,p=hs;
+ const rd=(o,size,bt,le)=>{const b=bt&31;
+  if(size===1){const x=v.getUint8(o);return b===1?(x===0x7f?null:(x<<24>>24)):(x===0xff||(b===10&&x===0)?null:x)}
+  if(size===2){const x=b===3?v.getInt16(o,le):v.getUint16(o,le);return (b===3?x===0x7fff:(x===0xffff||(b===11&&x===0)))?null:x}
+  if(size===4){if(b===8){const f=v.getFloat32(o,le);return isFinite(f)?f:null}const x=b===5?v.getInt32(o,le):v.getUint32(o,le);return (b===5?x===0x7fffffff:(x===0xffffffff||(b===12&&x===0)))?null:x}
+  return null};
+ while(p<end){const h=v.getUint8(p++);
+  if(h&0x40){const le=v.getUint8(p+1)===0,g=v.getUint16(p+2,le),nf=v.getUint8(p+4);p+=5;const f=[];
+   for(let i=0;i<nf;i++){f.push([v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2)]);p+=3}
+   let dev=0;if(h&0x20){const nd=v.getUint8(p++);for(let i=0;i<nd;i++){dev+=v.getUint8(p+1);p+=3}}
+   defs[h&15]={g,le,f,dev};continue}
+  const comp=h&0x80,d=defs[comp?(h>>5)&3:h&15];if(!d)throw new Error('FIT-bestand is beschadigd.');
+  const m={};for(const [num,size,bt] of d.f){m[num]=rd(p,size,bt,d.le);p+=size}p+=d.dev;
+  if(comp){const off=h&31;let t=(lastTs&~31)+off;if(off<(lastTs&31))t+=32;m[253]=t}
+  if(m[253]!=null)lastTs=m[253];
+  if(d.g===20&&m[253]!=null)rec.push(m)}
+ const SC=180/2**31,F=631065600;
+ return rec.filter(r=>r[0]!=null&&r[1]!=null).sort((a,b)=>a[253]-b[253]).map(r=>({lat:r[0]*SC,lon:r[1]*SC,
+  ele:r[78]!=null?r[78]/5-500:r[2]!=null?r[2]/5-500:null,t:r[253]+F,hr:r[3]??null,cad:r[4]??null}))}
+
+/* ---------- route voorbereiden: om de paar meter een punt ---------- */
+function build(raw,sport){
+ const P=raw.filter(p=>isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&!(p.lat===0&&p.lon===0));
+ if(P.length<2)throw new Error('Geen route met gps-punten gevonden in dit bestand.');
+ const ok=(k,v)=>v!=null&&isFinite(v)&&(k==='ele'||k==='t'||v>0);
+ const cnt=k=>P.filter(p=>ok(k,p[k])).length;
+ const hasT=cnt('t')>P.length*.8,hasHR=cnt('hr')>P.length*.2,hasEle=cnt('ele')>P.length*.5,hasCad=cnt('cad')>P.length*.2;
+ for(const k of ['t','hr','ele','cad']){const first=P.find(p=>ok(k,p[k]));let last=first?first[k]:0;for(const p of P){if(ok(k,p[k]))last=p[k];else p[k]=last}}
+ for(let i=1;i<P.length;i++)if(P[i].t<P[i-1].t)P[i].t=P[i-1].t;
+ let la=0,lo=0;for(const p of P){la+=p.lat;lo+=p.lon}la/=P.length;lo/=P.length;
+ const ky=111320,kx=111320*Math.cos(la*Math.PI/180);
+ const X=[],Y=[],D=[];let d=0;
+ P.forEach((p,i)=>{const x=(p.lon-lo)*kx,y=(p.lat-la)*ky;if(i)d+=Math.hypot(x-X[i-1],y-Y[i-1]);X.push(x);Y.push(y);D.push(d)});
+ if(d<30)throw new Error('Deze route is te kort om te tekenen.');
+ const step=Math.max(4,d/2000),n=Math.ceil(d/step)+1;
+ const A=()=>new Float64Array(n);
+ const S={n,step,x:A(),y:A(),d:A(),z:A(),t:A(),hr:A(),cad:A(),sp:A(),hasT,hasHR,hasEle,hasCad};
+ let j=0;
+ for(let k=0;k<n;k++){const tg=Math.min(k*step,d);while(j<P.length-2&&D[j+1]<tg)j++;
+  const sg=D[j+1]-D[j],f=sg>0?Math.max(0,Math.min(1,(tg-D[j])/sg)):0,L=(a,b)=>a+(b-a)*f;
+  S.d[k]=tg;S.x[k]=L(X[j],X[j+1]);S.y[k]=L(Y[j],Y[j+1]);
+  S.z[k]=L(P[j].ele,P[j+1].ele);S.t[k]=L(P[j].t,P[j+1].t);S.hr[k]=L(P[j].hr,P[j+1].hr);S.cad[k]=L(P[j].cad,P[j+1].cad)}
+ for(let pass=0;pass<2;pass++){const z=S.z.slice();for(let i=1;i<n-1;i++)S.z[i]=(z[i-1]+z[i]+z[i+1])/3}
+ const w=Math.max(1,Math.round(14/step));
+ for(let i=0;i<n;i++){const a=Math.max(0,i-w),b=Math.min(n-1,i+w),dt=S.t[b]-S.t[a];S.sp[i]=dt>0?(S.d[b]-S.d[a])/dt:0}
+ S.dist=d;S.time=S.t[n-1]-S.t[0];
+ let up=0;for(let i=1;i<n;i++)if(S.z[i]>S.z[i-1])up+=S.z[i]-S.z[i-1];S.up=up;
+ S.zmin=Math.min(...S.z);S.zmax=Math.max(...S.z);
+ S.bike=sport?sport==='bike':hasT&&pct(S.sp,.5)>4.6;
+ const mc=hasCad?pct(S.cad,.5):0;S.cadK=!S.bike&&mc>0&&mc<120?2:1;
+ const moving=[...S.sp].filter(v=>v>.3);S.lo=pct(moving,.05);S.hi=pct(moving,.95);if(S.hi-S.lo<.2){S.lo-=.1;S.hi+=.1}
+ return S}
+
+/* ---------- verzonnen voorbeeldroute (geen echte gegevens) ---------- */
+function sampleRoute(){
+ const N=3000,sh=[],cl=[0];
+ for(let k=0;k<=N;k++){const a=k/N*2*Math.PI,r=1+.28*Math.sin(3*a+1)+.16*Math.cos(5*a+.5)+.07*Math.sin(11*a);sh.push([Math.cos(a)*r*1.35,Math.sin(a)*r])}
+ for(let k=1;k<=N;k++)cl.push(cl[k-1]+Math.hypot(sh[k][0]-sh[k-1][0],sh[k][1]-sh[k-1][1]));
+ const TOT=10400,sc=TOT/cl[N],g=(f,m,w)=>Math.exp(-(((f-m)/w)**2));
+ const eleAt=f=>14+36*g(f,.2,.045)+64*g(f,.52,.06)+22*g(f,.8,.028)+4*Math.sin(f*47)+2*Math.sin(f*131);
+ const lat0=50.2,lon0=6.1,ky=111320,kx=111320*Math.cos(lat0*Math.PI/180),t0=new Date(2026,10,14,7,42,0).getTime()/1000;
+ const pts=[];let s=0,t=0,hr=96,j=0,stop=0,seed=7,nz=0;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ while(s<TOT){const f=s/TOT,gr=(eleAt(f+2/TOT)-eleAt(f-2/TOT))/4;
+  let v=f<.09?2.85:f>.62&&f<.7?3.95:f>.93?2.95:3.2;
+  nz=nz*.8+(rnd()-.5)*.5;
+  v*=1-3.2*gr;v+=.08*Math.sin(t/37)+.05*Math.sin(t/11)+nz;
+  if(f>.405&&stop<22){v=0;stop++}
+  const tgt=v===0?108:50+26.5*v+420*Math.max(0,gr)+t/60*.35;hr+=(tgt-hr)/22;
+  const u=s/sc;while(j<N-1&&cl[j+1]<u)j++;const q=(u-cl[j])/(cl[j+1]-cl[j]);
+  const x=(sh[j][0]+(sh[j+1][0]-sh[j][0])*q)*sc,y=(sh[j][1]+(sh[j+1][1]-sh[j][1])*q)*sc;
+  pts.push({lat:lat0+y/ky,lon:lon0+x/kx,ele:eleAt(f)+.4*Math.sin(t*1.7),t:t0+t,hr:Math.round(hr),cad:v?Math.round(82+5*(v-3.2)+Math.sin(t/7)):0});
+  s+=v;t++}
+ return pts}
+
+/* ---------- toestand ---------- */
+let S=null,mode='tempo',cur=-1,ex=10,col=null,colHex=[];
+const useG=()=>GZ&&!set.own;
+const floors=()=>useG()?GZ:ZP.map(p=>Math.round(p*set.maxhr));
+const zoneOf=h=>{const f=floors();let z=0;for(let k=1;k<5;k++)if(h>=f[k])z=k;return z};
+const effMode=()=>{let m=set.mode;if(m==='hr'&&!S.hasHR)m=S.hasT?'tempo':'ele';if(m==='tempo'&&!S.hasT)m=S.hasHR?'hr':'ele';return m};
+
+function colours(){
+ mode=effMode();col=new Float32Array(S.n*3);colHex=new Array(S.n);
+ for(let i=0;i<S.n;i++){const c=mode==='hr'?ZR[zoneOf(S.hr[i])]:mode==='tempo'?ramp(Math.round(Math.max(0,Math.min(1,(S.sp[i]-S.lo)/(S.hi-S.lo)))*12)/12):ramp((S.z[i]-S.zmin)/Math.max(1,S.zmax-S.zmin));
+  col[i*3]=c[0];col[i*3+1]=c[1];col[i*3+2]=c[2];colHex[i]=hex(c)}}
+
+let legOpen=!matchMedia('(max-width:640px)').matches;
+function legend(){
+ const L=$('legend');let h='',title;
+ if(mode==='hr'){
+  const mx=set.maxhr,b=floors(),tm=[0,0,0,0,0];
+  for(let i=0;i<S.n-1;i++)tm[zoneOf(S.hr[i])]+=S.hasT?S.t[i+1]-S.t[i]:1;
+  const tot=tm.reduce((a,c)=>a+c,0)||1;
+  title=useG()?'Hartslagzones uit Garmin':'Hartslagzones · % van max. '+mx;
+  h='<div class="zs">'+ZC.map((c,k)=>{const r=k===0?'< '+b[1]:k===4?'≥ '+b[4]:b[k]+'–'+(b[k+1]-1),p=Math.round(tm[k]/tot*100);
+   return '<div class="lz"><i style="background:'+c+'"></i><b>Z'+(k+1)+'</b><span>'+r+' bpm</span><em><s style="width:'+Math.max(2,p*.9)+'px"></s>'+p+'%</em></div>'}).join('')+'</div>';
+ }else{
+  const g='linear-gradient(90deg,'+RAMP.join(',')+')';
+  let t;
+  if(mode==='tempo'){title=S.bike?'Snelheid (km/u)':'Tempo (min/km)';const f=v=>S.bike?kmh(v):pace(v);t=[f(S.lo),f((S.lo+S.hi)/2),f(S.hi)];t[0]='traag '+t[0];t[2]=t[2]+' snel'}
+  else{title='Hoogte';t=[Math.round(S.zmin)+' m','',Math.round(S.zmax)+' m']}
+  h='<div class="grad" style="background:'+g+'"></div><div class="ticks"><span>'+t[0]+'</span><span>'+t[1]+'</span><span>'+t[2]+'</span></div>';
+ }
+ h+='<label class="safe" for="safe"><input type="checkbox" id="safe"'+(set.safe?' checked':'')+'>Kleurveilige kleuren</label>';
+ if(three)h+='<p class="hint">Klik op de wand voor de details.</p>';
+ L.innerHTML='<details'+(legOpen?' open':'')+'><summary>'+title+'</summary>'+h+'</details>'}
+$('legend').addEventListener('toggle',e=>{legOpen=e.target.open},true);
+$('legend').addEventListener('change',e=>{if(e.target.id!=='safe')return;set.safe=e.target.checked;keep();pal();recolour()});
+
+function stats(){
+ const it=[[km(S.dist),'km']];
+ if(S.hasT){it.push([hms(S.time),'tijd']);it.push(S.bike?[kmh(S.dist/S.time),'km/u gem.']:[pace(S.dist/S.time),'/km gem.'])}
+ if(S.hasHR){let a=0;for(let i=0;i<S.n;i++)a+=S.hr[i];it.push([Math.round(a/S.n),'bpm gem.'])}
+ if(S.hasEle)it.push([Math.round(S.up),'m stijging']);
+ $('stats').innerHTML=it.map(([v,l])=>'<span><b>'+v+'</b>'+l+'</span>').join('')}
+
+function toggles(){
+ $('mTempo').disabled=!S.hasT;$('mHr').disabled=!S.hasHR;
+ $('mTempo').setAttribute('aria-pressed',mode==='tempo');$('mHr').setAttribute('aria-pressed',mode==='hr');
+ const m=[];
+ if(!S.hasHR)m.push('Geen hartslag in dit bestand, dus kleur op hartslag kan niet.');
+ if(!S.hasT)m.push('Geen tijden in dit bestand, dus geen tempo.');
+ if(!S.hasHR&&!S.hasT)m.push('De wand is daarom gekleurd op hoogte.');
+ if(!S.hasEle)m.push('Geen hoogte in dit bestand: de wand is overal even hoog.');
+ note(m.join(' '))}
+
+/* ---------- 2D-profiel ---------- */
+const pc=$('pc'),PL=42,PR=8,PT=10,PB=20;let off=null;
+function drawProfile(){
+ if(!S)return;const W=pc.clientWidth,H=pc.clientHeight,r=devicePixelRatio||1;if(!W||!H)return;
+ pc.width=Math.round(W*r);pc.height=Math.round(H*r);
+ off=document.createElement('canvas');off.width=pc.width;off.height=pc.height;
+ const c=off.getContext('2d');c.scale(r,r);
+ const pw=W-PL-PR,ph=H-PT-PB;let lo=S.zmin,hi=S.zmax;if(hi-lo<10){const m=(lo+hi)/2;lo=m-5;hi=m+5}
+ const base=PT+ph;
+ for(let px=0;px<=pw;px++){const i=Math.round(px/pw*(S.n-1)),y=PT+ph*.08+(ph*.92)*(1-(S.z[i]-lo)/(hi-lo));c.fillStyle=colHex[i];c.fillRect(PL+px,y,1.25,base-y)}
+ c.strokeStyle='rgba(27,32,38,.55)';c.lineWidth=1;c.beginPath();
+ for(let px=0;px<=pw;px++){const i=Math.round(px/pw*(S.n-1)),y=PT+ph*.08+(ph*.92)*(1-(S.z[i]-lo)/(hi-lo));px?c.lineTo(PL+px,y):c.moveTo(PL+px,y)}c.stroke();
+ c.fillStyle='#59616a';c.font='12px "Hanken Grotesk",system-ui,sans-serif';c.textBaseline='middle';c.textAlign='right';
+ c.fillText(Math.round(hi)+' m',PL-6,PT+ph*.08);c.fillText(Math.round(lo)+' m',PL-6,base-4);
+ if(S.hasT){
+  const w=Math.max(1,Math.round(150/S.step)),v=new Float64Array(S.n);
+  for(let i=0;i<S.n;i++){const a=Math.max(0,i-w),b=Math.min(S.n-1,i+w),dt=S.t[b]-S.t[a];v[i]=dt>0?(S.d[b]-S.d[a])/dt:0}
+  const vl=S.lo*.85,vh=S.hi*1.05;
+  c.strokeStyle='rgba(27,32,38,.9)';c.lineWidth=1.4;c.setLineDash([]);c.beginPath();
+  for(let px=0;px<=pw;px+=2){const i=Math.round(px/pw*(S.n-1)),y=PT+ph*(1-Math.max(0,Math.min(1,(v[i]-vl)/(vh-vl))));px?c.lineTo(PL+px,y):c.moveTo(PL+px,y)}
+  c.stroke();
+  c.textAlign='left';c.fillStyle='#1b2026';c.fillText(S.bike?'— snelheid':'— tempo',PL+6,PT+4)}
+ c.strokeStyle='#c9ced4';c.beginPath();c.moveTo(PL,base+.5);c.lineTo(PL+pw,base+.5);c.stroke();
+ const kmT=S.dist/1000,steps=[.5,1,2,5,10,20,50,100];let st=steps.find(s=>kmT/s<=pw/56)||200;
+ c.fillStyle='#59616a';c.textAlign='center';c.textBaseline='top';
+ for(let k=0;k*st<=kmT+1e-9;k++){const x=PL+k*st/kmT*pw;c.fillRect(x,base,1,4);const lab=nl(k*st,st<1?1:0)+(k===0?' km':'');c.textAlign=k===0?'left':'center';if(x<PL+pw-14||k===0)c.fillText(lab,k===0?x:x,base+5)}
+ drawCursor()}
+function drawCursor(){
+ if(!off)return;const c=pc.getContext('2d'),r=devicePixelRatio||1;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,pc.width,pc.height);c.drawImage(off,0,0);
+ if(cur<0)return;c.scale(r,r);
+ const W=pc.clientWidth,H=pc.clientHeight,pw=W-PL-PR,x=PL+cur/(S.n-1)*pw;
+ c.strokeStyle='#1b2026';c.lineWidth=1.5;c.beginPath();c.moveTo(x,PT-6);c.lineTo(x,H-PB);c.stroke();
+ c.fillStyle='#1b2026';c.beginPath();c.arc(x,PT-4,4,0,7);c.fill()}
+const idxAt=e=>{const r=pc.getBoundingClientRect(),f=(e.clientX-r.left-PL)/(r.width-PL-PR);return Math.round(Math.max(0,Math.min(1,f))*(S.n-1))};
+pc.addEventListener('pointerdown',e=>{if(!S)return;try{pc.setPointerCapture(e.pointerId)}catch(_){}setCur(idxAt(e))});
+pc.addEventListener('pointermove',e=>{if(S&&(e.pointerType==='mouse'||e.buttons))setCur(idxAt(e))});
+pc.addEventListener('keydown',e=>{if(!S)return;const st=Math.max(1,Math.round(S.n/100));let i=cur<0?0:cur;
+ if(e.key==='ArrowRight')i+=st;else if(e.key==='ArrowLeft')i-=st;else if(e.key==='Home')i=0;else if(e.key==='End')i=S.n-1;else return;
+ e.preventDefault();setCur(Math.max(0,Math.min(S.n-1,i)))});
+const roP=new ResizeObserver(()=>drawProfile());roP.observe(pc);
+
+/* ---------- detailkaart ---------- */
+function card(){
+ const k=$('card');if(cur<0){k.hidden=true;return}k.hidden=false;
+ const i=cur,rows=[['Afstand',km(S.d[i])+' km']];
+ // derde waarde = extra: op de telefoon pas zichtbaar na "Meer"
+ if(S.hasT){rows.push(['Tijd',hms(S.t[i]-S.t[0])]);rows.push(['Klok',clock(S.t[i]),1]);
+  const v=S.sp[i];if(S.bike){rows.push(['Snelheid',kmh(v)+' km/u']);rows.push(['Tempo',pace(v)+' /km',1])}else{rows.push(['Tempo',pace(v)+' /km']);rows.push(['Snelheid',kmh(v)+' km/u',1])}}
+ if(S.hasHR){const h=Math.round(S.hr[i]);rows.push(['Hartslag',h+' bpm · Z'+(zoneOf(h)+1)])}
+ if(S.hasEle){const w=Math.max(1,Math.round(15/S.step)),a=Math.max(0,i-w),b=Math.min(S.n-1,i+w),gr=(S.z[b]-S.z[a])/Math.max(1,S.d[b]-S.d[a])*100;
+  rows.push(['Hoogte',nl(S.z[i],0)+' m']);rows.push(['Helling',nl(gr,1)+'%',1])}
+ if(S.hasCad)rows.push(['Cadans',Math.round(S.cad[i]*S.cadK)+(S.bike?' rpm':' spm'),1]);
+ const dl=$('cardDl');dl.replaceChildren();
+ for(const [a,b,x] of rows){const c=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');c.className=x?'cell ex':'cell';dt.textContent=a;dd.textContent=b;c.append(dt,dd);dl.append(c)}
+ $('cardMore').hidden=!rows.some(r=>r[2])}
+$('cardX').addEventListener('click',()=>setCur(-1));
+$('cardMore').addEventListener('click',()=>{const on=$('card').classList.toggle('more');$('cardMore').setAttribute('aria-expanded',on);$('cardMore').textContent=on?'Minder':'Meer'});
+
+/* ---------- 3D ---------- */
+const T=window.THREE,three=!!(T&&T.OrbitControls);
+let R,scene,cam,ctl,ray,wall,refl,edge,mark,grid,dirty=true;
+const G={s:1,cx:0,cy:0,base:6,H:null};
+if(three){
+ $('load').remove();
+ R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setClearColor(0xffffff,1);
+ $('stage').prepend(R.domElement);R.domElement.setAttribute('aria-label','3D-kaart van de route');
+ scene=new T.Scene();
+ cam=new T.PerspectiveCamera(36,1,1,80000);
+ ctl=new T.OrbitControls(cam,R.domElement);ctl.enableDamping=!reduce;ctl.dampingFactor=.12;ctl.maxPolarAngle=Math.PI*.47;ctl.screenSpacePanning=false;ctl.minDistance=30;ctl.maxDistance=9000;
+ scene.add(new T.HemisphereLight(0xffffff,0xcfd5db,.9));const dl=new T.DirectionalLight(0xffffff,.35);dl.position.set(.6,1,.4);scene.add(dl);
+ ray=new T.Raycaster();
+ const roS=new ResizeObserver(()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!G.moved&&S)fit();dirty=true});roS.observe($('stage'));
+ ctl.addEventListener('start',()=>{G.moved=true});
+ const tick=()=>{requestAnimationFrame(tick);const m=ctl.update();if(m||dirty){R.render(scene,cam);dirty=false}};tick();
+ let down=null;const el=R.domElement;
+ el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+ const hit=e=>{if(!wall)return null;const r=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);return ray.intersectObject(wall,false)[0]||null};
+ el.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down.x,e.clientY-down.y);down=null;if(mv>6)return;const h=hit(e);if(h)setCur(Math.floor(h.faceIndex/2))});
+ let lastHover=0;el.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const now=performance.now();if(now-lastHover<60)return;lastHover=now;el.style.cursor=hit(e)?'pointer':'grab'});
+}else $('load').textContent='three.js kon niet laden, dus de 3D-kaart ontbreekt. Het profiel bovenaan werkt wel. Controleer de internetverbinding en open de pagina opnieuw.';
+
+function scene3d(){
+ if(!three)return;
+ for(const o of [wall,refl,edge,mark,grid])if(o){scene.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose()})}
+ const n=S.n,m=n-1;let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ for(let i=0;i<n;i++){x0=Math.min(x0,S.x[i]);x1=Math.max(x1,S.x[i]);y0=Math.min(y0,S.y[i]);y1=Math.max(y1,S.y[i])}
+ const ext=Math.max(x1-x0,y1-y0,1);G.s=1000/ext;G.cx=(x0+x1)/2;G.cy=(y0+y1)/2;
+ G.X=new Float32Array(n);G.Z=new Float32Array(n);G.H=new Float32Array(n);
+ for(let i=0;i<n;i++){G.X[i]=(S.x[i]-G.cx)*G.s;G.Z[i]=-(S.y[i]-G.cy)*G.s}
+ const pw=new Float32Array(m*18),pr=new Float32Array(m*18);
+ for(let j=0;j<m;j++){const o=j*18,a=[G.X[j],G.Z[j]],b=[G.X[j+1],G.Z[j+1]],V=[a,b,b,a,b,a];
+  for(let q=0;q<6;q++){pw[o+q*3]=pr[o+q*3]=V[q][0];pw[o+q*3+2]=pr[o+q*3+2]=V[q][1]}}
+ const gw=new T.BufferGeometry();gw.setAttribute('position',new T.BufferAttribute(pw,3));gw.setAttribute('color',new T.BufferAttribute(new Float32Array(m*18),3));
+ wall=new T.Mesh(gw,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+ const gr=new T.BufferGeometry();gr.setAttribute('position',new T.BufferAttribute(pr,3));gr.setAttribute('color',new T.BufferAttribute(new Float32Array(m*24),4));
+ refl=new T.Mesh(gr,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}));
+ const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));
+ edge=new T.Line(ge,new T.LineBasicMaterial({color:0x1b2026,transparent:true,opacity:.35}));
+ grid=new T.GridHelper(1500,30,0xcfd4da,0xcfd4da);
+ const ml=new T.BufferGeometry();ml.setAttribute('position',new T.BufferAttribute(new Float32Array(6),3));
+ mark=new T.Group();mark.add(new T.Line(ml,new T.LineBasicMaterial({color:0x1b2026})));
+ const ball=new T.Mesh(new T.SphereGeometry(7,20,14),new T.MeshBasicMaterial({color:0x1b2026}));mark.add(ball);
+ const ring=new T.Mesh(new T.RingGeometry(9,13,32),new T.MeshBasicMaterial({color:0x1b2026,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.5;mark.add(ring);
+ mark.visible=false;
+ scene.add(grid,refl,wall,edge,mark);
+ heights();gw.computeVertexNormals()}
+
+function heights(){
+ if(!three||!wall)return;
+ const n=S.n,m=n-1;for(let i=0;i<n;i++)G.H[i]=G.base+(S.z[i]-S.zmin)*G.s*ex;
+ const pw=wall.geometry.attributes.position.array,pr=refl.geometry.attributes.position.array,pe=edge.geometry.attributes.position.array;
+ for(let j=0;j<m;j++){const o=j*18,hj=G.H[j],hk=G.H[j+1];pw[o+7]=pw[o+13]=hk;pw[o+16]=hj;pr[o+7]=pr[o+13]=-hk*.55;pr[o+16]=-hj*.55}
+ for(let i=0;i<n;i++){pe[i*3]=G.X[i];pe[i*3+1]=G.H[i];pe[i*3+2]=G.Z[i]}
+ for(const o of [wall,refl,edge]){o.geometry.attributes.position.needsUpdate=true;o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox()}
+ placeMark();dirty=true}
+
+function paint3d(){
+ if(!three||!wall)return;const m=S.n-1,cw=wall.geometry.attributes.color.array,cr=refl.geometry.attributes.color.array;
+ for(let j=0;j<m;j++){const r=col[j*3],g=col[j*3+1],b=col[j*3+2];
+  for(let q=0;q<6;q++){const o=(j*6+q)*3;cw[o]=r;cw[o+1]=g;cw[o+2]=b;const p=(j*6+q)*4;cr[p]=r;cr[p+1]=g;cr[p+2]=b;cr[p+3]=(q===2||q===4||q===5)?0:.42}}
+ wall.geometry.attributes.color.needsUpdate=true;refl.geometry.attributes.color.needsUpdate=true;dirty=true}
+
+function placeMark(){
+ if(!three||!mark)return;if(cur<0){mark.visible=false;dirty=true;return}
+ const i=cur,h=G.H[i],top=h+45,a=mark.children[0].geometry.attributes.position.array;
+ a[0]=0;a[1]=0;a[2]=0;a[3]=0;a[4]=top;a[5]=0;mark.children[0].geometry.attributes.position.needsUpdate=true;mark.children[0].geometry.computeBoundingSphere();
+ mark.children[1].position.y=top;mark.position.set(G.X[i],0,G.Z[i]);mark.visible=true;dirty=true}
+
+/* camera: vaste kijkrichting, afstand en richtpunt zo dat de hele wand precies in een vak van het beeld past;
+   breed laat dat vak onderaan wat ruimte voor de legenda, de telefoon onderaan voor de detailkaart */
+function fit(){
+ if(!three)return;G.moved=false;const a=cam.aspect||1.6,wide=a>=1;
+ let hm=0;for(let i=0;i<S.n;i++)hm=Math.max(hm,G.H[i]);
+ const box=wide?{x0:-.9,x1:.9,y0:-.62,y1:.8}:{x0:-.92,x1:.92,y0:-.42,y1:.8};
+ const dir=new T.Vector3(.08,.42,.9).normalize(),tgt=new T.Vector3(0,hm*.25,0),P=[],st=Math.max(1,Math.floor(S.n/400));
+ for(let i=0;i<S.n;i+=st)P.push(new T.Vector3(G.X[i],0,G.Z[i]),new T.Vector3(G.X[i],G.H[i],G.Z[i]));
+ const R=new T.Vector3(),U=new T.Vector3(),v=new T.Vector3();let d=1400;
+ for(let it=0;it<14;it++){
+  cam.position.copy(tgt).addScaledVector(dir,d);cam.lookAt(tgt);cam.near=Math.max(1,d/400);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){v.copy(p).project(cam);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)}
+  const s=Math.max((x1-x0)/(box.x1-box.x0),(y1-y0)/(box.y1-box.y0)),h=Math.tan(cam.fov*Math.PI/360)*d;
+  R.setFromMatrixColumn(cam.matrixWorld,0);U.setFromMatrixColumn(cam.matrixWorld,1);
+  tgt.addScaledVector(R,((x0+x1)/2-(box.x0+box.x1)/2)*h*a).addScaledVector(U,((y0+y1)/2-(box.y0+box.y1)/2)*h);
+  d=Math.min(9000,Math.max(60,d*(it<3?.35+.65*s:s)))}
+ ctl.target.copy(tgt);cam.position.copy(tgt).addScaledVector(dir,d);cam.near=Math.max(1,d/400);cam.updateProjectionMatrix();ctl.update();dirty=true}
+
+/* ---------- samenhang ---------- */
+function setCur(i){if(!S)return;cur=i<0?-1:Math.max(0,Math.min(S.n-1,i));placeMark();drawCursor();card()}
+function recolour(){colours();paint3d();drawProfile();legend();toggles();dirty=true}
+function autoEx(){const r=S.zmax-S.zmin;return S.hasEle&&r>.5?Math.max(.2,Math.min(100,170/(r*G.s))):1}
+function load(data,label){
+ S=data;cur=-1;
+ if(three){let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(let i=0;i<S.n;i++){x0=Math.min(x0,S.x[i]);x1=Math.max(x1,S.x[i]);y0=Math.min(y0,S.y[i]);y1=Math.max(y1,S.y[i])}G.s=1000/Math.max(x1-x0,y1-y0,1)}
+ ex=autoEx();$('exag').value=Math.round(Math.log(ex/.2)/Math.log(500)*100);exTxt();$('exag').disabled=!S.hasEle;
+ $('sub').textContent=label;
+ stats();colours();scene3d();paint3d();fit();drawProfile();legend();toggles();
+ setCur(Math.round(S.n*.53))}
+
+$('mTempo').addEventListener('click',()=>{set.mode='tempo';keep();recolour()});
+$('mHr').addEventListener('click',()=>{set.mode='hr';keep();recolour()});
+$('maxhr').value=set.maxhr;
+$('maxhr').addEventListener('input',()=>{const v=+$('maxhr').value;if(v>=120&&v<=230){set.maxhr=v;set.own=true;keep();if(S){recolour();card()}}});
+$('exag').addEventListener('input',()=>{ex=.2*Math.pow(500,+$('exag').value/100);exTxt();heights()});
+function exTxt(){$('exagV').textContent='×'+(ex<10?nl(ex,1):nl(ex,0))}
+$('reset').addEventListener('click',()=>{if(S)fit()});
+$('optB').addEventListener('click',()=>{const on=$('opt').classList.toggle('open');$('optB').setAttribute('aria-expanded',on)});
+
+async function openFile(f){
+ if(!f)return;note('Bezig met lezen van '+f.name+'…');
+ try{let buf=await f.arrayBuffer();const u=new Uint8Array(buf,0,Math.min(12,buf.byteLength));
+  let isFit=u.length>11&&String.fromCharCode(u[8],u[9],u[10],u[11])==='.FIT';
+  if(u[0]===0x50&&u[1]===0x4b){const z=await unzipFirst(buf);buf=z.buf;isFit=z.fit}
+  const pts=isFit?parseFit(buf):parseGpx(new TextDecoder().decode(buf));
+  load(build(pts),f.name);
+ }catch(e){note(e.message||'Dit bestand is niet te lezen.',true)}}
+$('file').addEventListener('change',e=>{openFile(e.target.files[0]);e.target.value=''});
+let dragN=0;
+addEventListener('dragenter',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){dragN++;$('drop').hidden=false}});
+addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('drop').hidden=true}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;openFile(e.dataTransfer?.files?.[0])});
+
+/* run of rit uit de detailweergave van index.html (knop "3D-wand"); anders het voorbeeld */
+function fromLoop(){
+ let r=null;try{r=JSON.parse(localStorage.getItem('loop-route3d')||'null')}catch(e){}
+ if(!r||!Array.isArray(r.lat)||r.lat.length<2)return false;
+ const pts=r.lat.map((la,i)=>({lat:la,lon:r.lon[i],ele:r.ele?r.ele[i]:null,t:r.t?r.start+r.t[i]:null,hr:r.hr?r.hr[i]:null,cad:null}));
+ const d=new Date(r.start*1000),dag=isFinite(d)?d.toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'';
+ load(build(pts,r.sport),[r.name||(r.sport==='bike'?'Rit':'Run'),dag].filter(Boolean).join(' · '));return true}
+try{if(!fromLoop())load(build(sampleRoute()),'Voorbeeldroute · voorbeeldgegevens')}catch(e){note('Deze run kon niet laden: '+e.message,true);try{load(build(sampleRoute()),'Voorbeeldroute · voorbeeldgegevens')}catch(_){}}
+$('back').addEventListener('click',e=>{try{if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){e.preventDefault();history.back()}}catch(_){}});
+}
+</script>
+</body>
+</html>
