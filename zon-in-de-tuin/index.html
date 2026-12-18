@@ -1209,8 +1209,12 @@ function cam3D(soort) {
       kand.push({x, y, s: Math.abs(dx * bx + dy * by - wens) + .6 * Math.abs(dx * by - dy * bx)});
     }
     kand.sort((a, b) => a.s - b.s);
-    const plek = kand.find(p => vrij(p.x, p.y) && zicht(p.x, p.y)) || kand.find(p => vrij(p.x, p.y)) || {x: T.cx, y: T.cy};
-    cam.position.set(...P3(plek.x, plek.y, 1.7)); ctl.target.set(...P3(k[0], k[1], 1.7)); // op ooghoogte recht vooruit kijken (hoger kijken mag niet: de camera schuift dan omhoog en je ziet vooral dak)
+    let plek = kand.find(p => vrij(p.x, p.y) && zicht(p.x, p.y)) || kand.find(p => vrij(p.x, p.y)) || {x: T.cx, y: T.cy};
+    // hoog gebouw (flat): het tuintje is te klein om het gebouw te zien, dus achteruit lopen tot het past of tot een ander pand, en omhoog kijken
+    const H = EIGEN ? (EIGEN.at.b3_h_dak_max ?? A.g + 9) - A.g : 0;
+    if (H > 12) { let d = t; while (d < t + H * 1.1 && vrij(k[0] + bx * (d + 1), k[1] + by * (d + 1))) d += .25;
+      if (d - t >= 4) plek = {x: k[0] + bx * d, y: k[1] + by * d}; }
+    cam.position.set(...P3(plek.x, plek.y, 1.7)); ctl.target.set(...P3(k[0], k[1], H > 12 ? H * .4 : 1.7)); // gewoon huis: op ooghoogte recht vooruit (anders vooral dak in beeld)
   } else {
     // vanaf de tuinkant, schuin van boven: dan zie je de achtergevel en de schaduw in de tuin
     const R = T ? Math.max(T.x1 - T.x0, T.y1 - T.y0) : 25, d = Math.max(26, R * 1.5), k = EIGEN ? EIGEN.mid : [T?.cx || 0, T?.cy || 0];
