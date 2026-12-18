@@ -145,7 +145,7 @@ td.l{color:var(--loss);font-weight:600}
     <p class="kick"><span class="tag" id="hTag">Hardlooprun</span> <span id="hKick">zondag 13 december 2026 · 08:12 · sporthorloge</span></p>
     <h1 id="hH1">Zondagse duurloop langs het kanaal</h1>
     <p class="note" id="hNote">Voorbeeldgegevens: een verzonnen run op een schematische ondergrond.</p>
-    <div class="btns open"><button type="button" id="own">Eigen run openen (FIT of zip)</button><button type="button" id="back" hidden>Terug naar het voorbeeld</button><span class="note" id="msg" role="status"></span></div>
+    <div class="btns open"><button type="button" id="own">Eigen run of rit openen (FIT of zip)</button><button type="button" id="back" hidden>Terug naar het voorbeeld</button><span class="note" id="msg" role="status"></span></div>
     <input type="file" id="fitIn" accept=".fit,.zip" hidden>
     <div class="stats">
       <div><span>Afstand</span><b class="big" id="sD">0,00 km</b><small id="sD2">gem. –</small></div>
@@ -217,7 +217,7 @@ td.l{color:var(--loss);font-weight:600}
       <h2>Waar het zwaar was</h2>
       <div class="scroll">
         <table class="stack">
-          <thead><tr><th>Stuk</th><th>Lengte</th><th>Stijging</th><th>Tempo</th><th>Hartslag gem. / piek</th><th>Verlies</th></tr></thead>
+          <thead><tr><th>Stuk</th><th>Lengte</th><th>Stijging</th><th id="thTempo">Tempo</th><th>Hartslag gem. / piek</th><th>Verlies</th></tr></thead>
           <tbody id="tb"></tbody>
         </table>
       </div>
@@ -356,8 +356,14 @@ function fromFit(F){
     S.v.push(still?0:v0?L(v0):null);
     const c=L(F.cad);S.cad.push(c==null?null:F.run?c*2:c);
   }
-  const T=S.d.length-1;
+  let T=S.d.length-1;
   if(!v0)for(let i=0;i<=T;i++){const a=Math.max(0,i-2),b=Math.min(T,i+2);S.v[i]=S.v[i]===0?0:(S.d[b]-S.d[a])/((b-a)||1)}
+  /* stilstaan voor het vertrek en na aankomst (horloge loopt nog) hoort niet bij de run of rit */
+  let cutA=0,cutB=0;
+  {const th=F.run?1.2:2;let a=0,b=T;while(a<T&&S.v[a]<th)a++;while(b>a&&S.v[b]<th)b--;a=Math.max(0,a-3);b=Math.min(T,b+3);
+    if(a>0||b<T){cutA=a;cutB=T-b;const d0=S.d[a];
+      for(const key of ['d','v','e','hr','cad'])S[key]=S[key].slice(a,b+1);
+      S.d=S.d.map(x=>x-d0);LA.splice(b+1);LA.splice(0,a);LO.splice(b+1);LO.splice(0,a);T=S.d.length-1}}
   for(let i=0;i<=T;i++)if(S.v[i]<=.5)S.cad[i]=null;
   {const e=S.e.slice();for(let i=0;i<=T;i++){let s=0,c=0;for(let j=Math.max(0,i-8);j<=Math.min(T,i+8);j++){s+=e[j];c++}S.e[i]=s/c}}
   const TOTAL=S.d[T];
@@ -372,17 +378,18 @@ function fromFit(F){
   const at=d=>{if(d<=S.d[0])return[X[0],Y[0]];if(d>=TOTAL)return[X[T],Y[T]];let lo=0,hi=T;while(hi-lo>1){const m=(lo+hi)>>1;if(S.d[m]<=d)lo=m;else hi=m}const f=(d-S.d[lo])/((S.d[hi]-S.d[lo])||1);return[X[lo]+(X[hi]-X[lo])*f,Y[lo]+(Y[hi]-Y[lo])*f]};
 
   /* verlies: stilstaan en klimmen, gemeten tegen je gewone looptempo */
-  const mvs=S.v.filter(v=>v>1.2).sort((a,b)=>a-b),vmed=mvs[mvs.length>>1]||2.5;
+  const mvs=S.v.filter(v=>v>(F.run?1.2:3)).sort((a,b)=>a-b),vmed=mvs[mvs.length>>1]||2.5;
   const cand=[];
+  const sv=F.run?.6:1.2,sn=F.run?4:3;
   for(let i=15;i<=T-15;){
-    if(S.v[i]<.6){let j=i;while(j<T&&S.v[j+1]<.6)j++;
-      if(j-i+1>=4){const i0=Math.max(0,i-8),i1=Math.min(T,j+8),p=cand.at(-1);
+    if(S.v[i]<sv){let j=i;while(j<T&&S.v[j+1]<sv)j++;
+      if(j-i+1>=sn){const i0=Math.max(0,i-8),i1=Math.min(T,j+8),p=cand.at(-1);
         if(p&&p.kind==='stop'&&i0<=p.i1+5){p.i1=i1;p.still+=j-i+1}else cand.push({kind:'stop',i0,i1,still:j-i+1,mi:i})}
       i=j+1}else i++}
   {let lo=0,hi=0;
     for(let i=1;i<=T;i++){
       if(S.e[i]>=S.e[hi])hi=i;
-      if(S.e[hi]-S.e[i]>=2||i===T){if(hi>lo&&S.e[hi]-S.e[lo]>=4&&S.d[hi]-S.d[lo]>=60)cand.push({kind:'klim',i0:lo,i1:hi});lo=i;hi=i;continue}
+      if(S.e[hi]-S.e[i]>=2||i===T){if(hi>lo&&S.e[hi]-S.e[lo]>=4&&S.d[hi]-S.d[lo]>=60&&(S.e[hi]-S.e[lo])/(S.d[hi]-S.d[lo])>=.006)cand.push({kind:'klim',i0:lo,i1:hi});lo=i;hi=i;continue}
       if(S.e[i]<S.e[lo]){lo=i;hi=i}}}
   const own=new Array(T+1).fill(-1);
   cand.forEach((c,ci)=>{c.loss=0;for(let i=c.i0;i<=c.i1;i++)if(own[i]<0||own[i]===ci){own[i]=ci;c.loss+=Math.max(0,1-S.v[i]/vmed)}});
@@ -398,25 +405,30 @@ function fromFit(F){
   /* schalen van de grafieken uit de run zelf */
   const pct=(A,p)=>{const s=A.filter(x=>x!=null&&isFinite(x)).sort((a,b)=>a-b);return s.length?s[Math.min(s.length-1,Math.max(0,Math.round(p*(s.length-1))))]:null};
   const pace=S.v.map(v=>v>.5?1000/v:null),st=S.v.map((v,i)=>S.cad[i]&&F.run?v/(S.cad[i]/60):null);
-  const mov=pace.filter(x=>x!=null).length,avgP=mov/(TOTAL/1000);
+  const mov=pace.filter(x=>x!=null).length,avgP=mov/(TOTAL/1000),kmh=S.v.map(v=>v*3.6),avgK=TOTAL/Math.max(1,mov)*3.6,wat=F.run?'run':'rit';
   const eMin=Math.min(...S.e),eMax=Math.max(...S.e),hMax=Math.max(...S.hr);
   const cadLo=pct(S.cad,.02),cadHi=pct(S.cad,.98),stLo=pct(st,.02),stHi=pct(st,.98);
-  const dt=F.start,hm=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+  const dt=new Date(+F.start+cutA*1000),hm=String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
   return {S,TOTAL,at,mpu:1/sc,HRMAX:Math.max(190,Math.round(hMax)),real:true,run:F.run,ev,
     rng:{e:[Math.floor(eMin-1),Math.max(Math.floor(eMin-1)+6,Math.ceil(eMax+2))],
       pace:[Math.min(900,Math.ceil((pct(pace,.97)+10)/30)*30),Math.max(120,Math.floor((pct(pace,.03)-10)/30)*30)],
       hr:[Math.floor((pct(S.hr,.01)-5)/10)*10,Math.ceil((hMax+5)/10)*10],
       cad:cadLo==null?[140,196]:[Math.floor(cadLo-4),Math.ceil(cadHi+4)],
-      st:stLo==null?[.7,1.45]:[Math.floor((stLo-.05)*20)/20,Math.ceil((stHi+.05)*20)/20]},
-    paceRef:[avgP,'gem. '+mmss(avgP)],hrRef:null,kmB:null,
-    tag:F.run?'Hardlooprun':'Activiteit',
+      st:stLo==null?[.7,1.45]:[Math.floor((stLo-.05)*20)/20,Math.ceil((stHi+.05)*20)/20],
+      kmh:[0,Math.ceil((pct(kmh,.98)+3)/5)*5]},
+    hasCad:cadLo!=null,
+    paceRef:[avgP,'gem. '+mmss(avgP)],kmhRef:[avgK,'gem. '+fx(avgK,1)+' km/u'],hrRef:null,kmB:null,
+    tag:F.run?'Hardlooprun':'Fietsrit',
     kick:`${DAG[dt.getDay()]} ${dt.getDate()} ${MND[dt.getMonth()]} ${dt.getFullYear()} · ${hm} · eigen FIT-bestand`,
-    h1:`Jouw run van ${fx(TOTAL/1000,1)} km`,
-    note:'Je eigen run uit een FIT-bestand. Alles blijft in deze browser: er gaat niets naar internet en er wordt niets bewaard.'};
+    h1:`Jouw ${wat} van ${fx(TOTAL/1000,1)} km`,
+    note:`Je eigen ${wat} uit een FIT-bestand. Alles blijft in deze browser: er gaat niets naar internet en er wordt niets bewaard.${cutA+cutB>=60?` Stilstaan voor het vertrek of na aankomst (${mmss(cutA+cutB)} min) is weggelaten.`:''}`};
 }
 
 /* ================= gedeelde weergave ================= */
-let R,S,T,TOTAL,at,HRMAX,ZB,C,KM,best,maxS,kmB,LOSS,eSpr,MOM,totLoss,PN,mPl,mDot;
+let R,S,T,TOTAL,at,HRMAX,ZB,C,KM,best,maxS,kmB,LOSS,eSpr,MOM,totLoss,PN,mPl,mDot,SPL=1000;
+const LS=s=>s<60?s+' s':mmss(s)+' min';            /* verloren tijd: seconden, of minuten bij een lange pauze */
+const kL=k=>'km '+k*SPL/1000;                       /* naam van een stuk in de splitlijst */
+const spdTxt=(len,tt)=>R.run?mmss(tt/len*1000)+' /km':fx(len/Math.max(1,tt)*3.6,1)+' km/u';
 const zoneOf=h=>ZB.filter(b=>h>=b).length;
 const tAt=dd=>{for(let i=1;i<=T;i++)if(S.d[i]>=dd)return i-1+(dd-S.d[i-1])/((S.d[i]-S.d[i-1])||1);return T};
 const iAt=dd=>{for(let i=0;i<=T;i++)if(S.d[i]>=dd)return i;return T};
@@ -425,7 +437,8 @@ const map=$('map'),ch=$('ch');
 
 function setup(r){
   R=r;S=r.S;TOTAL=r.TOTAL;at=r.at;HRMAX=r.HRMAX;T=S.d.length-1;
-  S.pace=S.v.map(v=>v>.5?1000/v:null);
+  S.pace=S.v.map(v=>v>.5?1000/v:null);S.kmh=S.v.map(v=>v*3.6);
+  SPL=TOTAL>30000?5000:1000;
   S.st=S.v.map((v,i)=>S.cad[i]&&r.run?v/(S.cad[i]/60):null);
   ZB=[.6,.7,.8,.9].map(f=>Math.round(HRMAX*f));
 
@@ -441,7 +454,7 @@ function setup(r){
 
   /* kilometers */
   KM=[];
-  {let prev=0,i=0;for(let k=1;k*1000<=TOTAL;k++){const tk=tAt(k*1000);let l=0,hs=0,c=0;while(i<=T&&S.d[i]<k*1000){l+=S.loss[i];hs+=S.hr[i];c++;i++}KM.push({k,t0:prev,t1:tk,s:tk-prev,loss:Math.max(0,l),hr:c?hs/c:0});prev=tk}}
+  {let prev=0,i=0;for(let k=1;k*SPL<=TOTAL;k++){const tk=tAt(k*SPL);let l=0,hs=0,c=0;while(i<=T&&S.d[i]<k*SPL){l+=S.loss[i];hs+=S.hr[i];c++;i++}KM.push({k,t0:prev,t1:tk,s:tk-prev,loss:Math.max(0,l),hr:c?hs/c:0});prev=tk}}
   best=KM.reduce((a,b)=>b.s<a.s?b:a);
   maxS=Math.max(...KM.map(k=>k.s));
   kmB=r.kmB??Math.max(0,Math.floor((Math.min(...KM.map(k=>k.s))-20)/30)*30);
@@ -454,17 +467,18 @@ function setup(r){
   totLoss=LOSS.reduce((a,e)=>a+e.loss,0);
   const s0=Math.max(0,TOTAL-400);
   eSpr=mk({id:'sprint',name:r.real?'Laatste 400 m':'Eindsprint',d0:s0,d1:TOTAL,mark:s0,txt:()=>''},LOSS.length+1);
-  eSpr.loss=null;eSpr.t1=T;eSpr.txt=`Laatste 400 m in ${mmss((T-eSpr.t0)/((TOTAL-s0)/1000))} /km, piek ${Math.round(eSpr.r.max)} bpm.`;
+  eSpr.loss=null;eSpr.t1=T;eSpr.txt=`Laatste 400 m in ${spdTxt(TOTAL-s0,T-eSpr.t0)}, piek ${Math.round(eSpr.r.max)} bpm.`;
   const z4i=S.hr.findIndex(h=>h>=ZB[2]);
   MOM=[...LOSS,eSpr,
-    {id:'best',name:'Snelste kilometer',t1:Math.ceil(best.t1),ok:1,txt:`Km ${best.k} in ${mmss(best.s)}.`},
+    {id:'best',name:SPL===1000?'Snelste kilometer':`Snelste ${SPL/1000} km`,t1:Math.ceil(best.t1),ok:1,txt:`${kL(best.k).replace('km','Km')} in ${mmss(best.s)}${R.run?'':` (${spdTxt(SPL,best.s)})`}.`},
     ...(z4i>0?[{id:'z4',name:'Zone 4 bereikt',t1:z4i,ok:1,txt:`Hartslag boven ${ZB[2]} bpm: vanaf hier is het tempowerk.`}]:[])
   ].sort((a,b)=>a.t1-b.t1);
 
   /* kop */
   $('hTag').textContent=r.tag;$('hKick').textContent=r.kick;$('hH1').textContent=r.h1;$('hNote').textContent=r.note;
   $('back').hidden=!r.real;
-  document.title=r.real?'Run als video · eigen run':'Run als video';
+  document.title=r.real?'Run als video · eigen '+(r.run?'run':'rit'):'Run als video';
+  $('thTempo').textContent=r.run?'Tempo':'Snelheid';
 
   drawMap();
 
@@ -472,27 +486,28 @@ function setup(r){
   const g=r.rng;
   PN=[
     {k:'e',n:'Hoogte',f:v=>fx(v,1)+' m',h:62,lo:g.e[0],hi:g.e[1],col:'#a8b59a',area:1},
-    {k:'pace',n:'Tempo',f:v=>v?mmss(v)+' /km':'stil',h:86,lo:g.pace[0],hi:g.pace[1],col:'var(--lime)',ref:r.paceRef},
+    r.run?{k:'pace',n:'Tempo',f:v=>v?mmss(v)+' /km':'stil',h:86,lo:g.pace[0],hi:g.pace[1],col:'var(--lime)',ref:r.paceRef}
+         :{k:'kmh',n:'Snelheid',f:v=>v>1.8?fx(v,1)+' km/u':'stil',h:86,lo:g.kmh[0],hi:g.kmh[1],col:'var(--lime)',ref:r.kmhRef},
     {k:'hr',n:'Hartslag',f:v=>Math.round(v)+' bpm',h:96,lo:g.hr[0],hi:g.hr[1],col:'var(--ink)',zones:1,ref:r.hrRef},
-    {k:'cad',n:'Cadans',f:v=>v?Math.round(v)+(r.run?' spm':' rpm'):'–',h:60,lo:g.cad[0],hi:g.cad[1],col:'#7fd4ff'},
+    ...(r.hasCad!==false?[{k:'cad',n:'Cadans',f:v=>v?Math.round(v)+(r.run?' spm':' rpm'):'–',h:60,lo:g.cad[0],hi:g.cad[1],col:'#7fd4ff'}]:[]),
     ...(r.run?[{k:'st',n:'Staplengte',f:v=>v?fx(v,2)+' m':'–',h:60,lo:g.st[0],hi:g.st[1],col:'#c9a8ff'}]:[])
   ];
 
   /* vaste delen: km-lijst, tabel, samenvatting, spoelbalk */
-  $('kmSub').textContent=`Balk vanaf ${mmss(kmB)} per km; het oranje stuk is verloren tijd.`;
-  $('km').innerHTML=KM.map(k=>`<li id="k${k.k}" class="todo${k===best?' best':''}"><span class="kn">km ${k.k}</span><span class="kt">–</span><span class="kb"><i style="width:0"></i><i class="l" style="width:0"></i></span><span class="kh"></span></li>`).join('');
-  const tr=e=>{const len=Math.max(1,e.d1-e.d0),tt=e.t1-e.t0;return `<tr><td><span class="num"${e.id==='sprint'?' style="border-color:var(--lime);color:var(--lime)"':''}>${e.n}</span>${e.name}</td><td>${Math.round(len)} m</td><td>${fx(e.r.up,0)} m</td><td>${len<20?'–':mmss(tt/len*1000)+' /km'}</td><td>${Math.round(e.r.hr)} / ${Math.round(e.r.max)} bpm</td><td class="l">${e.loss==null?'–':e.loss+' s'}</td></tr>`};
+  $('kmSub').textContent=`Balk vanaf ${mmss(kmB)} per ${SPL===1000?'km':SPL/1000+' km'}; het oranje stuk is verloren tijd.`;
+  $('km').innerHTML=KM.map(k=>`<li id="k${k.k}" class="todo${k===best?' best':''}"><span class="kn">${kL(k.k)}</span><span class="kt">–</span><span class="kb"><i style="width:0"></i><i class="l" style="width:0"></i></span><span class="kh"></span></li>`).join('');
+  const tr=e=>{const len=Math.max(1,e.d1-e.d0),tt=e.t1-e.t0;return `<tr><td><span class="num"${e.id==='sprint'?' style="border-color:var(--lime);color:var(--lime)"':''}>${e.n}</span>${e.name}</td><td>${Math.round(len)} m</td><td>${fx(e.r.up,0)} m</td><td>${len<20?'–':spdTxt(len,tt)}</td><td>${Math.round(e.r.hr)} / ${Math.round(e.r.max)} bpm</td><td class="l">${e.loss==null?'–':LS(e.loss)}</td></tr>`};
   $('tb').innerHTML=[...LOSS,eSpr].map(tr).join('');
   $('ticks').innerHTML=LOSS.map(e=>`<i style="left:${(e.t0/T*100).toFixed(2)}%;width:${((e.t1-e.t0)/T*100).toFixed(2)}%"></i>`).join('');
   $('sumK').textContent=`Finish · ${fx(TOTAL/1000,2)} km in ${mmss(T)}`;
-  $('sumH').textContent=totLoss>0?`Je liet ${totLoss} s liggen`:'Geen tijd laten liggen';
+  $('sumH').textContent=totLoss>0?`Je liet ${LS(totLoss)} liggen`:'Geen tijd laten liggen';
   const lmax=Math.max(1,...LOSS.map(e=>e.loss));
-  $('sumL').innerHTML=LOSS.length?LOSS.map(e=>`<div class="rw"><span>${e.name}</span><div><i style="width:${(e.loss/lmax*100).toFixed(1)}%"></i></div><span>${e.loss} s</span></div>`).join(''):'<p class="sub" style="margin:0">Geen stilstand of klim die tijd kostte.</p>';
-  $('sumB').textContent=`km ${best.k} · ${mmss(best.s)}`;
+  $('sumL').innerHTML=LOSS.length?LOSS.map(e=>`<div class="rw"><span>${e.name}</span><div><i style="width:${(e.loss/lmax*100).toFixed(1)}%"></i></div><span>${LS(e.loss)}</span></div>`).join(''):'<p class="sub" style="margin:0">Geen stilstand of klim die tijd kostte.</p>';
+  $('sumB').textContent=`${kL(best.k)} · ${mmss(best.s)}`;
   $('sumZ').textContent=mmss(T-totLoss);
   {const zt=[0,0,0,0,0];S.hr.forEach(h=>zt[zoneOf(h)]++);const zm=Math.max(...zt),bs=[0,...ZB,HRMAX];
   $('sumZn').innerHTML=zt.map((s,z)=>`<div class="rw"><span>Z${z+1} <small style="color:var(--mute)">${z?bs[z]:'<'+ZB[0]}${z&&z<4?'–'+bs[z+1]:z===4?'+':''}</small></span><div><i style="width:${(s/zm*100).toFixed(1)}%;background:var(--z${z+1})"></i></div><span>${mmss(s)}</span></div>`).join('');}
-  $('zNote').textContent=`Zones: 60, 70, 80 en 90% van max. ${HRMAX} bpm${r.real?' (de hoogste van 190 en je piek in deze run)':''}.`;
+  $('zNote').textContent=`Zones: 60, 70, 80 en 90% van max. ${HRMAX} bpm${r.real?' (de hoogste van 190 en je piek in deze '+(r.run?'run':'rit')+')':''}.`;
   rg.max=T;
   $('tm').lastElementChild.textContent='/ '+mmss(T);
   t=0;prevT=0;moShown=-1;W=0;
@@ -523,7 +538,7 @@ ${deco}
 <path d="${full}" fill="none" stroke="#2c3326" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path id="mPl" d="${full}" pathLength="${TOTAL}" stroke-dasharray="${TOTAL} ${TOTAL}" stroke-dashoffset="${TOTAL}" fill="none" stroke="var(--lime)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 ${LOSS.map(e=>`<path id="mL_${e.id}" d="${pth(e.d0,e.d1,4)}" pathLength="${ln(e)}" stroke-dasharray="${ln(e)} ${ln(e)}" stroke-dashoffset="${ln(e)}" fill="none" stroke="var(--loss)" stroke-width="10" stroke-linecap="round"/>`).join('')}
-${same?'':`<g transform="translate(${fin[0].toFixed(1)} ${fin[1].toFixed(1)})"><circle r="11" fill="none" stroke="var(--ink)" stroke-width="4"/>${near?'<text y="46" text-anchor="middle" font-size="24" font-weight="600" fill="var(--ink)">Finish</text>':'<text x="18" y="9" font-size="24" font-weight="600" fill="var(--ink)">Finish</text>'}</g>`}
+${same?'':`<g transform="translate(${fin[0].toFixed(1)} ${fin[1].toFixed(1)})"><circle r="11" fill="none" stroke="var(--ink)" stroke-width="4"/>${near?'<text y="46" text-anchor="middle" font-size="24" font-weight="600" fill="var(--ink)">Finish</text>':''+(fin[0]>820?'<text x="-18" y="9" text-anchor="end"':'<text x="18" y="9"')+' font-size="24" font-weight="600" fill="var(--ink)">Finish</text>'}</g>`}
 <g transform="translate(${st0[0].toFixed(1)} ${st0[1].toFixed(1)})"><circle r="17" fill="var(--ink)"/><path d="M-6 -9v18M-6 -9h12l-3 4 3 4h-12" fill="none" stroke="#11140c" stroke-width="2.6" stroke-linejoin="round"/>${lab(26,same?'Start · finish':'Start')}</g>
 ${[...LOSS,eSpr].map(e=>{const p=at(e.mark);const c=e.id==='sprint'?'var(--lime)':'var(--loss)';return `<g id="mM_${e.id}" opacity="0" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="21" fill="#0c0e0b" stroke="${c}" stroke-width="4"/><text y="9" text-anchor="middle" font-size="25" font-weight="700" fill="${c}">${e.n}</text></g>`}).join('')}
 <g id="mDot"><circle class="halo" r="26" fill="var(--lime)"/><circle r="12" fill="var(--lime)" stroke="#0c0e0b" stroke-width="4"/></g>
@@ -575,7 +590,7 @@ function draw(){
 const rg=$('rg');
 let t=0,prevT=0,play=false,spd=64,last=0,moShown=-1,toastT=0;
 const toast=$('toast');
-const showToast=e=>{toast.className='toast on'+(e.ok||e.id==='sprint'?' ok':'');toast.innerHTML=`${e.name}${e.loss!=null?` · <b>${e.loss} s verloren</b>`:e.id==='best'?` · <b>${mmss(best.s)}</b>`:e.id==='sprint'?` · <b>${Math.round(e.r.max)} bpm</b>`:''}`;clearTimeout(toastT);toastT=setTimeout(()=>toast.className='toast',2600)};
+const showToast=e=>{toast.className='toast on'+(e.ok||e.id==='sprint'?' ok':'');toast.innerHTML=`${e.name}${e.loss!=null?` · <b>${LS(e.loss)} verloren</b>`:e.id==='best'?` · <b>${mmss(best.s)}</b>`:e.id==='sprint'?` · <b>${Math.round(e.r.max)} bpm</b>`:''}`;clearTimeout(toastT);toastT=setTimeout(()=>toast.className='toast',2600)};
 const val=(k,i,f)=>{const a=S[k][i],b=S[k][Math.min(T,i+1)];if(a==null||b==null)return f<.5?a:b;return a+(b-a)*f};
 const kmW=s=>Math.max(0,(s-kmB)/(maxS-kmB)*100);
 function paint(){
@@ -591,7 +606,7 @@ function paint(){
   $('tm').firstChild.textContent=mmss(t)+' ';
   /* live kerncijfers */
   const mov=C.mov[j];
-  $('sD').textContent=fx(d/1000,2)+' km';$('sD2').textContent=d>50?'gem. '+mmss(mov/(d/1000))+' /km':'gem. –';
+  $('sD').textContent=fx(d/1000,2)+' km';$('sD2').textContent=d>50&&mov?'gem. '+spdTxt(d,mov):'gem. –';
   $('sT').textContent=mmss(t);$('sT2').textContent='bewegend '+mmss(mov);
   $('sC').textContent=fx(C.climb[j],0)+' m';$('sC2').textContent='hoogste '+fx(C.emax[j],1)+' m';
   $('sH').textContent=Math.round(C.hr[j]/(j+1))+' bpm';$('sH2').textContent='max '+Math.round(C.max[j])+' bpm';
@@ -609,7 +624,7 @@ function paint(){
   /* momenten */
   const shown=MOM.filter(m=>t>=m.t1).length;
   if(shown!==moShown){moShown=shown;
-    $('mo').innerHTML=MOM.slice(0,shown).reverse().map(m=>`<li class="${m.ok||m.id==='sprint'?'ok':''}"><time>${mmss(m.t1)}</time><b>${m.n?`<span class="num"${m.id==='sprint'?' style="border-color:var(--lime);color:var(--lime)"':''}>${m.n}</span>`:''}${m.name}</b><em>${m.loss!=null?'−'+m.loss+' s':''}</em><p>${m.txt}</p></li>`).join('');
+    $('mo').innerHTML=MOM.slice(0,shown).reverse().map(m=>`<li class="${m.ok||m.id==='sprint'?'ok':''}"><time>${mmss(m.t1)}</time><b>${m.n?`<span class="num"${m.id==='sprint'?' style="border-color:var(--lime);color:var(--lime)"':''}>${m.n}</span>`:''}${m.name}</b><em>${m.loss!=null?'−'+LS(m.loss):''}</em><p>${m.txt}</p></li>`).join('');
     $('moWait').hidden=shown===MOM.length}
   if(play)MOM.forEach(m=>{if(prevT<m.t1&&t>=m.t1)showToast(m)});
   prevT=t;
